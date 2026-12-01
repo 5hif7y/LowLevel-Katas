@@ -1,6 +1,6 @@
 # Pendientes del port de Portmaster
 
-Auditoría del 2026-11-25, cerrada el mismo día; regenerada el 2026-11-26. Fuentes: todos los pedidos
+Auditoría del 2026-11-25, cerrada el mismo día; regenerada el 2026-12-01. Fuentes: todos los pedidos
 de la sesión (desde el 2026-11-19), todo lo que quedó sin hacer o sin
 verificar en los informes, y el estado real de los tres repos (fork
 `port/odin`, este kata, libnativegui `feat/portmaster-ui`).
@@ -10,21 +10,27 @@ listas: lo que espera al usuario y lo **demorado a propósito**.
 
 ## Esperan al usuario
 
-- [ ] **Protección real: probar en la VM.** La VM se sacó de Hyper-V, pero su
-  disco sigue en `D:\VMs\pm-kext\pm-kext.vhdx` (Windows instalado; las
-  credenciales en `D:\VMs\pm-kext-unattend\credentials.txt`). Primero
-  registrarla de nuevo, PowerShell como admin en el host:
-  ```
-  powershell -ExecutionPolicy Bypass -File C:\Users\Shifty\DEV\gitclones\portmaster\odin\tests\winvm\reattach_vm.ps1 -Start
-  ```
-  Un minuto después (que arranque Windows):
+- [ ] **Protección real: volver a probar en la VM.** La primera corrida
+  (2026-11-26) encontró dos bugs, arreglados en el fork (`2b8666cc`) y
+  copiados al paquete de `pm-protect`:
+  - `install.ps1` fallaba en `sc.exe create` (error 1639: PowerShell 5.1
+    rompe las comillas de `binPath=`); ahora usa `New-Service`;
+  - `winkext-test` esperaba 50 paquetes y llegaron 6 (con aceptación
+    permanente el driver manda uno por conexión); al matarlo a los 90 s
+    quedaba cargado el servicio del driver. Ahora espera 5, con tráfico que
+    abre una conexión nueva cada vez.
+
+  La VM `pm-kext` sigue en Hyper-V, con el checkpoint `before-protection`;
+  `vm_test.ps1` vuelve a él solo antes de cada corrida. PowerShell como admin
+  en el host:
   ```
   powershell -ExecutionPolicy Bypass -File C:\Users\Shifty\DEV\pm-protect\vm_test.ps1 -Bundle C:\Users\Shifty\DEV\pm-protect -CredentialFile D:\VMs\pm-kext-unattend\credentials.txt
   ```
-  Primero corre `winkext-test` contra el driver real; después instala y
-  chequea la lista blanca, el bloqueo de `example.org` con su prompt (que
-  dice qué proceso hizo la conexión) y la desinstalación. El resultado queda
-  en `D:\pm-kit-results\protection.log`.
+  Corre `winkext-test` contra el driver real; después instala y chequea la
+  lista blanca, el bloqueo de `example.org` con su prompt (que dice qué
+  proceso hizo la conexión) y la desinstalación. El resultado queda en
+  `D:\pm-kit-results\protection.log`. (`reattach_vm.ps1` sólo hace falta si
+  la VM se saca de Hyper-V.)
 - [ ] **Protección real: instalar en la máquina.** Si la VM dio bien,
   PowerShell como admin, **parado en** `C:\Users\Shifty\DEV\pm-protect`
   (`cd` primero: abre en `system32`):
@@ -40,13 +46,34 @@ listas: lo que espera al usuario y lo **demorado a propósito**.
 
 No se hacen hasta que el usuario lo pida.
 
-- **ChaCha20 SIMD.** `jess` sigue con `.Simd128`
-  (`gostdlib.CHACHA20_IMPL`). Se saca el workaround e integra la
-  implementación SIMD del usuario cuando su otra sesión avise.
-- **Borrar los restos de la VM**: la VM ya no está en Hyper-V, pero quedan
-  `D:\VMs\pm-kext` (el disco, 28 GB), `D:\VMs\pm-kext-unattend`,
-  `D:\pm-kit`, `D:\pm-kit-dl` y `D:\pm-kit-results`. Hacen falta para la
-  prueba de la VM de arriba (`reattach_vm.ps1` usa el disco) y
+- **ChaCha20 SIMD** (lo que hace falta de la implementación del usuario):
+  - **Qué usa Portmaster**: ChaCha20-Poly1305 de RFC 8439 (IETF: clave de
+    32 bytes, nonce de 12, contador de bloque de 32 bits, tag de 16), en la
+    suite de jess que cifra el tráfico del SPN
+    (`jess/tools/gostdlib/ciphers.odin`). No usa XChaCha20.
+  - **Lo que tiene que dar la versión SIMD**: el keystream de ChaCha20 (20
+    rondas: 10 dobles rondas, columnas y diagonales) para varios bloques a
+    la vez. Poly1305 queda como está.
+    - x86-64 con AVX2: 8 bloques a la vez en registros de 256 bits (`u32x8`;
+      `vpaddd`, `vpxor`, rotaciones de 16 y 8 con `vpshufb`, de 12 y 7 con
+      `vpslld`/`vpsrld` + `vpor`), con caída a SSE2/SSSE3 de 128 bits
+      (4 bloques). Es el reemplazo de `.Simd256`, el que tiene el bug.
+    - Opcionales: AVX-512 (`vprold`, 16 bloques) y NEON para ARM64.
+  - **Cómo se integra**: como una implementación más de
+    `chacha20poly1305.init(&ctx, key, impl)`, o con la misma firma
+    (`init`, `seal`, `open`, `reset`). Tiene que dar los mismos bytes que la
+    portable con cualquier largo de mensaje. La prueba es
+    `odin/tests/chacha20_simd` (corre el keystream a muchas profundidades de
+    pila y compara con la portable), con `-debug` y con `-o:none`, que es
+    donde fallaba.
+  - **Mientras tanto**: `jess` usa `.Simd128` (`gostdlib.CHACHA20_IMPL`), que
+    anda en todos los modos. El bug del compilador (`_dq_round_simd256`
+    sin inlinear: el llamador pasa 3 punteros y el llamado lee 4) está
+    arreglado upstream en dev-2026-11; la vuelta a `.Simd256` o la
+    integración esperan a que el usuario avise.
+- **Borrar la VM** `pm-kext` y `D:\VMs\pm-kext` (el disco, 28 GB),
+  `D:\VMs\pm-kext-unattend`, `D:\pm-kit`, `D:\pm-kit-dl` y
+  `D:\pm-kit-results`. Hacen falta para la prueba de la VM de arriba, y
   `build_bundle.sh` toma el driver de `D:\pm-kit`. Después de la prueba:
   `Remove-VM pm-kext` y borrar esas carpetas.
 - **Reportes de bugs** a Safing y a Odin, sin enviar. Borradores en
