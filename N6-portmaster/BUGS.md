@@ -49,9 +49,10 @@ se reproducen sin una línea de Portmaster.
 
   `odin test odin/tests/chacha20_simd -debug -define:CHECK_SIMD256=true`
   crashea mientras el bug exista.
-* **Workaround**: jess usa `.Simd128` (`odin/jess/tools/gostdlib/ciphers.odin`,
-  `CHACHA20_IMPL`). Volver al default cuando el test pase con Simd256 en
-  `-debug` y `-o:none`.
+* **Workaround** (hasta 2026-12-01): jess usaba `.Simd128`
+  (`odin/jess/tools/gostdlib/ciphers.odin`, `CHACHA20_IMPL`). Con
+  dev-2026-11 el test pasa con Simd256 en `-debug` y `-o:none`, y jess
+  volvió al default (`b4ffe15d`).
 * **Probablemente general**: cualquier proc `#force_inline` con varios
   resultados SIMD de 256 bits; `_dq_round_simd128` (misma forma, 128 bits)
   se llama bien.

@@ -20,6 +20,12 @@ listas: lo que espera al usuario y lo **demorado a propósito**.
     quedaba cargado el servicio del driver. Ahora espera 5, con tráfico que
     abre una conexión nueva cada vez.
 
+  La segunda corrida (2026-12-01) cortó en `New-PSSession` justo después
+  de volver al checkpoint (el invitado todavía se estaba despertando).
+  `vm_test.ps1` ahora espera el heartbeat y reintenta 6 minutos,
+  reiniciando el invitado una vez a la mitad (`b4c2d599`, copiado a
+  `pm-protect`).
+
   La VM `pm-kext` sigue en Hyper-V, con el checkpoint `before-protection`;
   `vm_test.ps1` vuelve a él solo antes de cada corrida. PowerShell como admin
   en el host:
@@ -46,31 +52,11 @@ listas: lo que espera al usuario y lo **demorado a propósito**.
 
 No se hacen hasta que el usuario lo pida.
 
-- **ChaCha20 SIMD** (lo que hace falta de la implementación del usuario):
-  - **Qué usa Portmaster**: ChaCha20-Poly1305 de RFC 8439 (IETF: clave de
-    32 bytes, nonce de 12, contador de bloque de 32 bits, tag de 16), en la
-    suite de jess que cifra el tráfico del SPN
-    (`jess/tools/gostdlib/ciphers.odin`). No usa XChaCha20.
-  - **Lo que tiene que dar la versión SIMD**: el keystream de ChaCha20 (20
-    rondas: 10 dobles rondas, columnas y diagonales) para varios bloques a
-    la vez. Poly1305 queda como está.
-    - x86-64 con AVX2: 8 bloques a la vez en registros de 256 bits (`u32x8`;
-      `vpaddd`, `vpxor`, rotaciones de 16 y 8 con `vpshufb`, de 12 y 7 con
-      `vpslld`/`vpsrld` + `vpor`), con caída a SSE2/SSSE3 de 128 bits
-      (4 bloques). Es el reemplazo de `.Simd256`, el que tiene el bug.
-    - Opcionales: AVX-512 (`vprold`, 16 bloques) y NEON para ARM64.
-  - **Cómo se integra**: como una implementación más de
-    `chacha20poly1305.init(&ctx, key, impl)`, o con la misma firma
-    (`init`, `seal`, `open`, `reset`). Tiene que dar los mismos bytes que la
-    portable con cualquier largo de mensaje. La prueba es
-    `odin/tests/chacha20_simd` (corre el keystream a muchas profundidades de
-    pila y compara con la portable), con `-debug` y con `-o:none`, que es
-    donde fallaba.
-  - **Mientras tanto**: `jess` usa `.Simd128` (`gostdlib.CHACHA20_IMPL`), que
-    anda en todos los modos. El bug del compilador (`_dq_round_simd256`
-    sin inlinear: el llamador pasa 3 punteros y el llamado lee 4) está
-    arreglado upstream en dev-2026-11; la vuelta a `.Simd256` o la
-    integración esperan a que el usuario avise.
+- **ChaCha20 de NVOL** (opcional): el workaround ya salió (ver Hecho). NVOL
+  (`mirai-engine/NVOL`, `generated/odin/nvol.odin`) tiene el keystream
+  (`nvol_chacha20_ietf_xor`, SSSE3 y AVX2) pero todavía no Poly1305 ni el
+  AEAD (su C4); jess necesita ChaCha20-Poly1305 de RFC 8439 entero. Cuando
+  NVOL tenga C4, se puede probar como reemplazo de `core:crypto` y medir.
 - **Borrar la VM** `pm-kext` y `D:\VMs\pm-kext` (el disco, 28 GB),
   `D:\VMs\pm-kext-unattend`, `D:\pm-kit`, `D:\pm-kit-dl` y
   `D:\pm-kit-results`. Hacen falta para la prueba de la VM de arriba, y
@@ -129,6 +115,12 @@ No se hacen hasta que el usuario lo pida.
   son falsos positivos.
 
 ## Hecho (2026-11-25)
+
+- 2026-12-01, `b4ffe15d`: jess vuelve al ChaCha20 por defecto de Odin
+  (`.Simd256`); dev-2026-11 arregló #7780. Verificado con
+  `odin/tests/chacha20_simd` (ahora chequea Simd256 por defecto) y los tests
+  de jess, captain, terminal, docks y crew en `-debug` y `-o:none`; coincide
+  con la auditoría de NVOL (`docs/AUDIT_ODIN_CHACHA20.md`).
 
 Commits del fork (`port/odin`, remoto `private`) salvo que diga otra cosa.
 
