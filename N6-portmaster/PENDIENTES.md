@@ -125,8 +125,8 @@ No se hacen hasta que el usuario lo pida.
   RFC 8439 2.8.2, tags malos) y los tests de jess, captain, terminal, docks
   y crew pasan en `-debug` y `-o:none`; jess compila con `-vet` para Linux y
   macOS. Para que compile hizo falta arreglar NVOL, en su rama
-  `fix/odin-core-simd-coexist` (`4c2c833`, `54e90f8`, sin pushear ni
-  mergear a su `main`): tres intrinsics declarados con otros tipos que
+  `fix/odin-core-simd-coexist` (`4c2c833`, `54e90f8`; pusheada, sin
+  mergear a su `main` hasta auditarla): tres intrinsics declarados con otros tipos que
   `core:simd` y 35 errores de `-vet`. Su `harness/verify.sh` pasó entero.
 
 - 2026-12-01, `b4ffe15d`: jess vuelve al ChaCha20 por defecto de Odin
