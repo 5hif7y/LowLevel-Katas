@@ -51,10 +51,79 @@ listas: lo que espera al usuario y lo **demorado a propósito**.
   `powershell -ExecutionPolicy Bypass -File .\install.ps1`. Entra en período
   de prueba de 30 min: sin `confirm.ps1` se desinstala solo. Pasos y
   detalles: `packaging/windows-odin/README.md` del fork.
+- [ ] **Auditar la rama de NVOL `fix/odin-core-simd-coexist`** (`4c2c833`,
+  `54e90f8`; pusheada, sin mergear a `main`). El port usa una copia de
+  `54e90f8` en `odin/lib/nvol`; `feat/oceanography` (otra sesión) ya se
+  apoya en esa rama.
 - [ ] **Huella SSH del VPS contra la consola del proveedor.** Coincide con
   la que reporta el servidor (`SHA256:YOAIaH…`), pero eso no descarta una
   intercepción desde la primera conexión: sólo la consola del proveedor lo
   hace.
+
+## Auditoría del 2026-12-02 (Android, SPN, NVOL, Termux): sin arreglar
+
+Revisión de `d352a69f..7be9c42d` (tres revisores + verificación propia).
+Barridos: Windows 155 (+ `dbustest`, sólo Linux, ya conocido), Linux
+156/156, `androidtun_netns.sh` 8/8, `androidtun_spn_netns.sh` 8/8.
+
+Graves (verificados en el código):
+- **Fuga de la arena temporal por hilo** (tunstack, androidtun): los hilos se
+  crean con `init_context`, y entonces `core:thread` no libera la arena al
+  terminar; además los relays nunca llaman `free_all` (una descarga de 1 GB
+  crece ~2 GB de arena). Explica los 1,3 GB de malloc del teléfono: con uso
+  largo el core se queda sin memoria.
+- **Respuestas de dueño sin id** (androidtun ↔ CoreLink): un timeout de 2 s
+  deja la respuesta tardía en el socket y desde ahí cada conexión recibe el
+  dueño de la anterior (reglas y prompts de la app equivocada).
+- **DNS por TCP redirigido sale directo** (tunstack `set_verdict`): el
+  firewall pide reroute al nameserver para TCP/53 también, pero sólo se
+  aplica a UDP; TCP a 8.8.8.8:53 va al destino real, y TCP a 10.111.0.2:53
+  (reintento por respuesta truncada) sale a la red real.
+- **La app se cae** al tocar Allow/Ask/Block o un prompt con la API
+  desconectada (`ApiClient.update`: `out` null, NPE no atrapada); también
+  con un frame de WebSocket cortado o enorme. Se cae la app y con ella la VPN.
+
+Medios:
+- Sin tope de flujos/hilos; un UDP bloqueado vuelve a crear flujo, hilo y
+  consulta al app por datagrama (fallo de `thread.create` deja flujos
+  colgados).
+- Carrera de fd en los relays (recv sobre un fd que otro hilo cerró y
+  reutilizó) → datos de otra conexión.
+- Las conexiones ya aceptadas no se reevalúan (documentado como límite; los
+  prompts contestados "block" tampoco cortan las abiertas).
+- La app manda la API key admin a lo que escuche en 127.0.0.1:8817, y el
+  core manda el DNS de todo el teléfono (con el token EDNS) a lo que escuche
+  en 127.0.0.1:15354: otra app puede ocupar esos puertos antes.
+- Nadie vigila el core: si muere o no recibe el TUN, todo queda sin red
+  (falla cerrado) con la UI diciendo "Running".
+- `config.json` se reescribe en el lugar: uno truncado impide arrancar para
+  siempre.
+- Stop / restart bloquean el hilo principal hasta 10 s; en el restart hay
+  una ventana sin TUN.
+- Tráfico fuera del TUN no documentado: NAT64 (64:ff9b::/96), Private DNS
+  estricto, perfiles de trabajo, todo el LAN.
+- "Share log" y `pm-termux.sh --devmode` exponen el log / la API entera a
+  cualquier app del teléfono.
+- SPN: un par UDP con el escritor bloqueado no se puede cancelar hasta que el
+  flujo vence (plausible).
+
+Menores: UDP perdido entre el veredicto y el arranque del relay; polling
+cada 200 ms por conexión TCP (batería); reaper con reloj de pared; DNS
+reenviado sólo por IPv4 y OPT de 4096 agregado; fd del hello malo no se
+cierra y sin CLOEXEC; sin `SO_PEERCRED` en el socket de control; el shim
+emula `chown` (182) pero Odin usa `chown32`/`lchown32`; apkserve muere con
+SIGPIPE; `ACTION_ANSWER` devuelve START_STICKY con la VPN parada;
+`resolv.conf` sólo al arrancar; README de Android nombra el APK 0.6;
+`STAGES.md` y `packaging/README.md` no mencionan Android/Termux;
+`build_termux.sh` dice "dos bugs" y lista tres parches; los barridos de
+Linux copiaban `temp-build/` al espejo (arreglado).
+
+Sanos según la revisión: parsing y checksums del TUN, máquina TCP, orden de
+locks y refcounts normales, token EDNS (tiempo constante, no se puede
+falsificar), entrega al SPN (falla cerrada siempre), fallback IPv4 (sin
+bucle ni fuga IPv6), orden de `--android`, ChaCha20-Poly1305 de NVOL, rutas
+IPv4 complementarias, manifest y PendingIntents, emulación SIGSYS (números
+ARM EABI, registros, flags).
 
 ## Demorados a propósito
 
