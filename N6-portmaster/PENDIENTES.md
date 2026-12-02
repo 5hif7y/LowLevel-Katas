@@ -72,13 +72,9 @@ No se hacen hasta que el usuario lo pida.
   - a Odin: `fe_sqrt` de P-384, el ABI de ChaCha20 AVX2 (#7780, arreglado en
     dev-2026-11) y los cuatro de 32 bits/Android de [BUGS.md](BUGS.md) 1.3
     (sin borrador todavía).
-- **Android, paso 3: control por app de todas las apps.** La app (paso 2,
-  hecho) filtra por DNS, pero en Android 10 casi todas las apps resuelven por
-  el DnsResolver del sistema, cuyas consultas salen con UID 1051: aparecen
-  juntas como "Android DNS resolver (all apps)". Separarlas exige meter todo
-  el tráfico en la VPN y reenviar TCP/UDP desde el espacio de usuario (como
-  NetGuard), y entonces el core decide sobre conexiones reales, como en
-  Linux/Windows. Proyecto grande; decide el usuario.
+- **Android, mejoras posibles** (el paso 3 está hecho, ver Hecho): SPN (hoy
+  una conexión que iría por el SPN se bloquea), cortar las conexiones abiertas
+  al cambiar una regla, ventana TCP mayor (escalado), compilación arm64.
 - **Limpieza de Android**: `D:\Android` (SDK, NDK, build-tools: ~3 GB);
   en el teléfono `~/pm`, `~/pmapk` y el servidor local del APK (puerto 8765).
 - **macOS**: 14 `PORT-TODO(darwin)`, sólo compilan. Necesita una Mac o un CI
@@ -127,6 +123,19 @@ No se hacen hasta que el usuario lo pida.
   son falsos positivos.
 
 ## Hecho (2026-11-25)
+
+- 2026-12-02, fork `f206c4bc`, `d7dd2f72`, `033be2fa`: **Android, paso 3:
+  control por app de todas las apps** (app 0.6). Todo el tráfico entra a la
+  VPN; el core lo reenvía con `lib/tunstack` (TCP/UDP en espacio de usuario)
+  y su firewall decide cada conexión con el PID virtual de la app que Android
+  dice que es dueña (`interception/androidtun`). El UID 1051 (DnsResolver) es
+  el resolver del sistema, así el dominio llega a la conexión de la app.
+  Probado: WSL con TUN real (9/9 del stack, 8/8 con el core: "connection
+  org.test.app … to example.org blocked: denied by rule: domain matches
+  example.org") y en el teléfono (prompts por app, p. ej.
+  `com.google.android.gms` a `mtalk.google.com`). La red local queda fuera de
+  la VPN (el ssh a Termux sigue andando). La versión se ve en la app y en el
+  nombre del APK (`portmaster-odin-0.6-odin.apk`).
 
 - 2026-12-02, fork `5ddcddcc`: **Android, paso 2: la app** (`packaging/android`,
   `dev.pmodin.app`, Android 10+, armeabi-v7a, sin Gradle). VpnService con
