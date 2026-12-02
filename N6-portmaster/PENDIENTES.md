@@ -69,28 +69,32 @@ No se hacen hasta que el usuario lo pida.
   `informes-locales/` (excluido de git):
   - a Safing: las dos inyecciones SQL de netquery, los bugs de Go de
     [BUGS.md](BUGS.md), y que el observation-hub de Go nunca arranca su SPN;
-  - a Odin: `fe_sqrt` de P-384 y el ABI de ChaCha20 AVX2 (#7780, arreglado en
-    dev-2026-11).
-- **Android**: sería una app nueva con `VpnService`. Upstream no lo
-  soporta.
+  - a Odin: `fe_sqrt` de P-384, el ABI de ChaCha20 AVX2 (#7780, arreglado en
+    dev-2026-11) y los cuatro de 32 bits/Android de [BUGS.md](BUGS.md) 1.3
+    (sin borrador todavía).
+- **Android, paso 2: la app con `VpnService`** (paso 1, Termux, hecho: ver
+  Hecho). Una app (APK) que pase el tráfico del teléfono por el core en Odin,
+  con prompts por app (Android 10 dice qué app es dueña de cada conexión).
+  Necesita el Android SDK y NDK y un JDK (varios GB; descarga con permiso).
 - **macOS**: 14 `PORT-TODO(darwin)`, sólo compilan. Necesita una Mac o un CI
   pago ([MACOS.md](MACOS.md), `odin/tests/macos`).
 - **Driver propio** (Rust + WDK): sólo documentado,
   `odin/tests/winvm/OWN-DRIVER.md`.
-- **Ancho de banda de docks en Windows**: 20–26 Mbit/s contra los 32 de Go,
-  sin carga (en Linux pasa: 31–34). Es un costo por mensaje en
-  `spn/terminal`, no la carga. El test es opcional
-  (`-define:PM_DOCKS_BANDWIDTH_TEST`).
-- **`test_e2e_measure_hub`** (docks): falló 2/18 en Linux ("IPv4 scope
-  violation"). Parece depender del orden de los tests: el de
-  `verify_hub_ip` deja configurados los transportes y las redes del hub.
-- **`service/firewall/firewall_test.odin`**: usa el mismo `set_parent_config`
-  que tenía netquery (toma un cambio de revisión como "aplicado"), así que
-  puede tener la misma carrera. Todavía no falló.
-- **Hub en Linux detecta su propia IP**: sin confirmar, ahora que netenv
-  tiene Linux. Antes había que pasar `spn/publicHub/ip4`.
+- **Encontrados por la auditoría del 2026-12-02** (menores, sin documentar
+  antes):
+  - `service/firewall/interception/iptables.odin`: un iptables anterior a
+    1.4.20 (sin `--wait`) se rechaza con error; go-iptables usa ahí el lock de
+    xtables y anda. Sólo distros muy viejas.
+  - Los tests manuales contra el driver real
+    (`interception_manual_test.odin`, `kextinterface/kext_manual_test.odin`,
+    `-define:PM_KEXT_MANUAL=true`) no los corre ningún script; la prueba de
+    la VM cubre el mismo camino.
+  - Unos 10 tests opcionales en vivo (`PM_PATROL_DOMAIN_TOOLS`,
+    `PM_BINMETA_DESKTOP`, `PM_UPDATES_SMOKE`, `PM_MDNS_SMOKE`, `NETENV_SMOKE`,
+    `NETENV_DBUS_LIVE`, `WNOTIFY_DBUS_LIVE`, `PM_DBUS_LIVE`,
+    `PM_KEYRING_LIVE`, `PM_SPN_ACCESS_LIVE`) no están documentados ni los
+    corre un script (son los que Go saltea).
 - **Limpieza:**
-  - `/root/spn-test` en el VPS (del 2026-11-23);
   - branch local `backup/pre-reword-portmaster-ui` en libnativegui (la
     versión con "Co-Authored-By", mismo árbol);
   - `pblind_ref.py` en el scratchpad de la sesión;
@@ -118,6 +122,36 @@ No se hacen hasta que el usuario lo pida.
   son falsos positivos.
 
 ## Hecho (2026-11-25)
+
+- 2026-12-02, fork `b4b8af04`: **Android, paso 1 (Termux)**. portmaster-core
+  para linux_arm32 corre en el teléfono (LG K50, Android 10, sin root) con
+  `--disable-interception --unprivileged`: API (`Pong.`), DNS propio en
+  127.0.0.1:15354 respondiendo, descarga y verificación de intel (filtros).
+  `packaging/termux/build_termux.sh` (compila acá, linkea en Termux) y
+  `pm-termux.sh start|stop|status`. Hizo falta: un shim C para bionic
+  (errno, stubs de libbpf, TLS alineado a 32, emulación de `statx` y de las
+  syscalls de ruta que el seccomp de Android 10 bloquea), parchear tres bugs
+  del core de Odin en 32 bits en una copia de la distribución (no en el Odin
+  instalado; [BUGS.md](BUGS.md) 1.3), y en el port: NVOL sólo en amd64/arm64,
+  libbpf sin `vsnprintf` fuera de amd64, `resolv.conf` de Termux.
+- 2026-12-02, fork `e094cc6e`: las dos carreras de tests. `firewall_test`
+  tenía la misma que netquery (con un retardo de 20 ms en el hueco: 4/4
+  fallaban, ahora 12/12 pasan); `verify_hub_ip` dejaba `spn/publicHub/ip4` y
+  los transportes configurados y `measure_hub` fallaba si corría después
+  (orden forzado: 0/5 antes, 5/5 después, en Windows y Linux). Sólo tests:
+  en producción Go tiene el mismo orden.
+- 2026-12-02: **el hub en Linux detecta su IP**. Con la función que usa el
+  hub (`netenv.get_assigned_global_addresses`), en el VPS: `147.93.146.168`
+  (la de `eth0`; IPv6 sólo link-local, no pone ninguna); en la laptop Arch
+  detrás de NAT ignora la IPv4 privada y toma la IPv6 global, como Go.
+- 2026-12-02: **ancho de banda de docks en Windows: a la par de Go**. Medido
+  sin carga, `-o:speed`: 28–38 Mbit/s (mejores 33,7 y 37,9) contra 32 de Go
+  en Windows y 35–43 de Go en WSL. Los 20–26 eran con carga o de antes de
+  `f0c660cb`. No es SIMD: el techo es el control de flujo del protocolo
+  (ventana de 1000 mensajes, 50 ms por tramo; Go tiene el mismo TODO).
+- 2026-12-02: borrado `/root/spn-test` del VPS. `vm_refresh_checkpoint.ps1`
+  (fork `bc4f6702`): el checkpoint de la VM tenía una actualización de
+  Windows pendiente que se reinstalaba en cada restauración.
 
 - 2026-12-02, `3339eabf`: jess usa el ChaCha20-Poly1305 de NVOL
   (`odin/lib/nvol`, copiado de NVOL `54e90f8`; `-define:JESS_CHAPO=core`

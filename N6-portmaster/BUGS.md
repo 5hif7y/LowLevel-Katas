@@ -92,6 +92,41 @@ se reproducen sin una línea de Portmaster.
   `master` (`090cb3f0b`) y no hay ningún issue ni PR al respecto. Borrador
   del issue, sin enviar: `informes-locales/odin-p384-fe-sqrt.md`.
 
+### 1.3 Linux de 32 bits (linux_arm32, Android): cuatro bugs del core (dev-2026-11)
+
+Encontrados al correr el core en un teléfono con Android 10 (2026-12-02).
+Los tres primeros están parcheados en una copia de la distribución que usa
+`packaging/termux/build_termux.sh` (los `.patch` están ahí); el cuarto se
+esquiva con `-microarch`. Sin informe enviado.
+
+* **`errno_unwrap` toma direcciones como errores**
+  (`core/sys/linux/helpers.odin`): trata todo retorno negativo como `-errno`.
+  En 32 bits `mmap` devuelve direcciones ≥ 0x80000000, negativas como `int`,
+  así que `mmap` "falla" con un errno basura; `mem/virtual.reserve` devuelve
+  nil sin error y `platform_memory_alloc` cae en `assert(commit_err == nil)`.
+  Repro: `linux.mmap(0, 1<<20, {}, {.PRIVATE, .ANONYMOUS})` en el teléfono
+  → `0x0 errno=BAD ENUM VALUE=1240117248` (0xB6150000). Arreglo: error sólo
+  en -4095..-1 (y nunca para tipos sin signo).
+* **`make_directory_all` necesita leer cada ancestro**
+  (`core/os/path_linux.odin`): abre cada directorio desde `/` con
+  `O_RDONLY|O_DIRECTORY`; un ancestro con sólo permiso de búsqueda (Android:
+  `/data/data` es 0771) da EACCES y no se puede crear nada bajo `$HOME` por
+  ruta absoluta. Arreglo: recorrer con `O_PATH`.
+* **`SO_RCVTIMEO_NEW` con un timeval viejo** (`core/sys/linux/bits.odin`):
+  en 32 bits `_SOCKET_OPTION_OLD` es false y usa las opciones `*_NEW` (que
+  esperan campos de 64 bits y Linux ≥ 5.1) con `Time_Val` de campos `int`.
+  En el kernel 4.9 del teléfono: `Invalid_Option`, y la resolución DNS de
+  `core:net` falla siempre. Arreglo: las opciones `*_OLD`, que coinciden con
+  `Time_Val`.
+* **AES de ARM en armv7** (`core/crypto/_aes/hw/intrinsics_arm.odin`): para
+  `linux_arm32` LLVM no puede emitir `aesmc` ("Cannot select: intrinsic
+  %llvm.arm.neon.aesmc") con la CPU por defecto. Se esquiva con
+  `-microarch:cortex-a53`; un ARMv7 de verdad necesitaría excluir ese código.
+
+Además, en Android 10 el seccomp de las apps bloquea `statx` (que `core:os`
+usa para todo stat) y las syscalls de ruta clásicas (`chmod`…); eso es del
+entorno, no un bug, y lo emula el shim de Termux.
+
 ---
 
 ## 2. Portmaster (Go)
