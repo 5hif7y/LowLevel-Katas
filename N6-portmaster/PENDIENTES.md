@@ -72,10 +72,15 @@ No se hacen hasta que el usuario lo pida.
   - a Odin: `fe_sqrt` de P-384, el ABI de ChaCha20 AVX2 (#7780, arreglado en
     dev-2026-11) y los cuatro de 32 bits/Android de [BUGS.md](BUGS.md) 1.3
     (sin borrador todavía).
-- **Android, paso 2: la app con `VpnService`** (paso 1, Termux, hecho: ver
-  Hecho). Una app (APK) que pase el tráfico del teléfono por el core en Odin,
-  con prompts por app (Android 10 dice qué app es dueña de cada conexión).
-  Necesita el Android SDK y NDK y un JDK (varios GB; descarga con permiso).
+- **Android, paso 3: control por app de todas las apps.** La app (paso 2,
+  hecho) filtra por DNS, pero en Android 10 casi todas las apps resuelven por
+  el DnsResolver del sistema, cuyas consultas salen con UID 1051: aparecen
+  juntas como "Android DNS resolver (all apps)". Separarlas exige meter todo
+  el tráfico en la VPN y reenviar TCP/UDP desde el espacio de usuario (como
+  NetGuard), y entonces el core decide sobre conexiones reales, como en
+  Linux/Windows. Proyecto grande; decide el usuario.
+- **Limpieza de Android**: `D:\Android` (SDK, NDK, build-tools: ~3 GB);
+  en el teléfono `~/pm`, `~/pmapk` y el servidor local del APK (puerto 8765).
 - **macOS**: 14 `PORT-TODO(darwin)`, sólo compilan. Necesita una Mac o un CI
   pago ([MACOS.md](MACOS.md), `odin/tests/macos`).
 - **Driver propio** (Rust + WDK): sólo documentado,
@@ -122,6 +127,17 @@ No se hacen hasta que el usuario lo pida.
   son falsos positivos.
 
 ## Hecho (2026-11-25)
+
+- 2026-12-02, fork `5ddcddcc`: **Android, paso 2: la app** (`packaging/android`,
+  `dev.pmodin.app`, Android 10+, armeabi-v7a, sin Gradle). VpnService con
+  ruta sólo a su DNS virtual; cada consulta va al core con una opción EDNS
+  (token por arranque, UID, paquete); el core (`--android`) la atribuye a un
+  proceso y un perfil por app y, con "ask", pregunta en el DNS (Portmaster
+  pregunta en la conexión IP, que esta VPN no ve). Prompts por websocket
+  (API key) como notificaciones de Android. Probado en el teléfono: VPN
+  arriba, consultas respondidas por el core, intel descargada y verificada
+  (CA de Android como `SSL_CERT_FILE`), prompts visibles. Límite medido: la
+  mayoría de las apps aparece como UID 1051 (ver Demorados).
 
 - 2026-12-02, fork `b4b8af04`: **Android, paso 1 (Termux)**. portmaster-core
   para linux_arm32 corre en el teléfono (LG K50, Android 10, sin root) con
