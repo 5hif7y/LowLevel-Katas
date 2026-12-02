@@ -29,7 +29,10 @@ listas: lo que espera al usuario y lo **demorado a propósito**.
   arranca Windows o no tiene los servicios de integración. `vm_test.ps1`
   ahora guarda el estado y una captura de la consola de la VM
   (`D:\pm-kit-resultsm-*.png` y `vm-*.txt`, `86aa152b`); con `-DiagOnly`
-  sólo hace eso, sin tocar la VM.
+  sólo hace eso, sin tocar la VM. Con `-DiagOnly` (2026-12-02) la VM
+  estaba bien (heartbeat OK, 32 min arriba): el invitado sólo tardó más de
+  5 min en contestar. Ahora espera hasta 15 min, reiniciando a los 7,5, y
+  la captura ya no rompe (`b870f73c`).
 
   La VM `pm-kext` sigue en Hyper-V, con el checkpoint `before-protection`;
   `vm_test.ps1` vuelve a él solo antes de cada corrida. PowerShell como admin
@@ -57,17 +60,6 @@ listas: lo que espera al usuario y lo **demorado a propósito**.
 
 No se hacen hasta que el usuario lo pida.
 
-- **ChaCha20-Poly1305 de NVOL en jess**: integrado en la rama
-  `feat/nvol-chapo` del fork (`6e434910`: `odin/lib/nvol` copiado de NVOL,
-  `-define:JESS_CHAPO=core` para volver a core:crypto). El test
-  `odin/tests/nvol_chapo` (contra core:crypto, RFC 8439 2.8.2, rechazo de
-  tags malos) pasa en `-debug`, `-o:none` y `-o:speed`. No compila dentro de
-  jess todavía: NVOL declara `llvm.x86.pclmulqdq`,
-  `llvm.x86.sse42.pcmpistri128` y `llvm.aarch64.neon.tbl1.v16i8` con otros
-  tipos que `core:simd/x86` y `core:simd/arm` (que jess usa por AES-GCM), y
-  Odin rechaza la redeclaración. Espera el arreglo en el generador de NVOL;
-  después: volver a copiar `nvol.odin`, correr los tests de jess y del SPN, y
-  mergear la rama a `port/odin`.
 - **Borrar la VM** `pm-kext` y `D:\VMs\pm-kext` (el disco, 28 GB),
   `D:\VMs\pm-kext-unattend`, `D:\pm-kit`, `D:\pm-kit-dl` y
   `D:\pm-kit-results`. Hacen falta para la prueba de la VM de arriba, y
@@ -126,6 +118,16 @@ No se hacen hasta que el usuario lo pida.
   son falsos positivos.
 
 ## Hecho (2026-11-25)
+
+- 2026-12-02, `3339eabf`: jess usa el ChaCha20-Poly1305 de NVOL
+  (`odin/lib/nvol`, copiado de NVOL `54e90f8`; `-define:JESS_CHAPO=core`
+  vuelve a core:crypto). `odin/tests/nvol_chapo` (contra core:crypto,
+  RFC 8439 2.8.2, tags malos) y los tests de jess, captain, terminal, docks
+  y crew pasan en `-debug` y `-o:none`; jess compila con `-vet` para Linux y
+  macOS. Para que compile hizo falta arreglar NVOL, en su rama
+  `fix/odin-core-simd-coexist` (`4c2c833`, `54e90f8`, sin pushear ni
+  mergear a su `main`): tres intrinsics declarados con otros tipos que
+  `core:simd` y 35 errores de `-vet`. Su `harness/verify.sh` pasó entero.
 
 - 2026-12-01, `b4ffe15d`: jess vuelve al ChaCha20 por defecto de Odin
   (`.Simd256`); dev-2026-11 arregló #7780. Verificado con
