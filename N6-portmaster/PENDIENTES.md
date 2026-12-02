@@ -70,11 +70,13 @@ No se hacen hasta que el usuario lo pida.
   - a Safing: las dos inyecciones SQL de netquery, los bugs de Go de
     [BUGS.md](BUGS.md), y que el observation-hub de Go nunca arranca su SPN;
   - a Odin: `fe_sqrt` de P-384, el ABI de ChaCha20 AVX2 (#7780, arreglado en
-    dev-2026-11) y los cuatro de 32 bits/Android de [BUGS.md](BUGS.md) 1.3
+    dev-2026-11) y los seis de 32 bits/Android de [BUGS.md](BUGS.md) 1.3
     (sin borrador todavía).
-- **Android, mejoras posibles** (el paso 3 está hecho, ver Hecho): SPN (hoy
-  una conexión que iría por el SPN se bloquea), cortar las conexiones abiertas
-  al cambiar una regla, ventana TCP mayor (escalado), compilación arm64.
+- **Android, mejoras posibles** (pasos 3 y SPN propio hechos, ver Hecho):
+  cortar las conexiones abiertas al cambiar una regla, ventana TCP mayor
+  (escalado), compilación arm64, bajar el RSS del core (~244 MB en el
+  teléfono, probablemente geoip). Rareza a mirar: una conexión TCP a
+  graph.facebook.com quedó atribuida a `android.dns-resolver` (UID 1051).
 - **Limpieza de Android**: `D:\Android` (SDK, NDK, build-tools: ~3 GB);
   en el teléfono `~/pm`, `~/pmapk` y el servidor local del APK (puerto 8765).
 - **macOS**: 14 `PORT-TODO(darwin)`, sólo compilan. Necesita una Mac o un CI
@@ -123,6 +125,19 @@ No se hacen hasta que el usuario lo pida.
   son falsos positivos.
 
 ## Hecho (2026-11-25)
+
+- 2026-12-02, fork `7be9c42d`: **Android: SPN propio** (app 0.9.2). La app no
+  trae red SPN; "Your SPN" importa los archivos de cliente de una red
+  self-hosted (`spnclient gen-zone -client-file`, `gen-intel`) y activa el
+  SPN con ellos. El core entrega las conexiones al SPN dentro del proceso
+  (`sluice.deliver` por un socket pair, sin escuchar en el puerto 717), con
+  ruteo "home" para una red de un hub y, si el hub no tiene IPv6 y el
+  teléfono sí, elige el hub por IPv4 (desvío de Go; IPv6 queda bloqueado).
+  Arreglado en el camino: la pila de hilos y las arenas temporales llenaban
+  los 3 GB de 32 bits (2,2 GB → 640 MB). Probado: WSL con un hub local
+  (`odin/tests/androidtun_spn_netns.sh`, 8/8: HTTPS, 1 MB, UDP/NTP por el
+  hub) y el teléfono contra un hub en el VPS (salidas vistas en el hub;
+  puerto abierto sólo durante la prueba, después cerrado y borrado).
 
 - 2026-12-02, fork `f206c4bc`, `d7dd2f72`, `033be2fa`: **Android, paso 3:
   control por app de todas las apps** (app 0.6). Todo el tráfico entra a la

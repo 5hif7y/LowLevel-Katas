@@ -92,7 +92,7 @@ se reproducen sin una línea de Portmaster.
   `master` (`090cb3f0b`) y no hay ningún issue ni PR al respecto. Borrador
   del issue, sin enviar: `informes-locales/odin-p384-fe-sqrt.md`.
 
-### 1.3 Linux de 32 bits (linux_arm32, Android): cuatro bugs del core (dev-2026-11)
+### 1.3 Linux de 32 bits (linux_arm32, Android): seis bugs del core (dev-2026-11)
 
 Encontrados al correr el core en un teléfono con Android 10 (2026-12-02).
 Los tres primeros están parcheados en una copia de la distribución que usa
@@ -122,6 +122,25 @@ esquiva con `-microarch`. Sin informe enviado.
   `linux_arm32` LLVM no puede emitir `aesmc` ("Cannot select: intrinsic
   %llvm.arm.neon.aesmc") con la CPU por defecto. Se esquiva con
   `-microarch:cortex-a53`; un ARMv7 de verdad necesitaría excluir ese código.
+
+* **`posix.rlim_t` siempre de 64 bits** (`core/sys/posix/sys_resource.odin`):
+  en Linux de 32 bits (bionic y glibc sin `_FILE_OFFSET_BITS=64`) `rlim_t`
+  es `unsigned long`, 32 bits. `getrlimit` llena `{cur, max}` de 32 bits que
+  Odin lee como un solo `rlim_cur` de 64; `setrlimit` manda basura y falla
+  con EINVAL ("cannot lower the thread stack size: EINVAL" en el teléfono).
+  `core:thread` lee el límite así y sólo acierta porque trunca a `uint`. El
+  port usa `prlimit64` (campos de 64 bits en toda arquitectura).
+* **`net.bound_endpoint` / `peer_endpoint` con un socket Unix**
+  (`core/net/socket_linux.odin`): `_wrap_os_addr` llega a `unreachable()`
+  (SIGILL) con una familia AF_UNIX en vez de devolver un error. Lo esquiva
+  el port (`sluice.new_pair_conn`, `ships.conn_init_addrs`). Vale para
+  todas las arquitecturas.
+
+No es un bug pero pesa en 32 bits: cada hilo de `core:thread` reserva
+`RLIMIT_STACK` de pila (8 MiB en Android) y cada arena temporal por hilo
+4 MiB (`DEFAULT_TEMP_ALLOCATOR_BACKING_SIZE`); con ~90 hilos el core llenó
+2,2 GB de los ~3 GB y `pthread_create`/`calloc` fallaron. El port baja la
+pila a 1 MiB y compila con arenas de 256 KiB (`packaging/android/README.md`).
 
 Además, en Android 10 el seccomp de las apps bloquea `statx` (que `core:os`
 usa para todo stat) y las syscalls de ruta clásicas (`chmod`…); eso es del
