@@ -12,8 +12,9 @@ Todo lo que el usuario pidió hacer está [hecho](#hecho). Lo abierto:
 1. [Esperan al usuario](#esperan-al-usuario): sólo él puede hacerlo o decidirlo.
 2. [Sin probar](#sin-probar): hecho, pero sin test.
 3. [Conocidos, sin arreglar](#conocidos-sin-arreglar): límites encontrados.
-4. [Demorados a propósito](#demorados-a-propósito): no se hacen hasta que lo pida.
-5. [Limitaciones aceptadas](#limitaciones-aceptadas).
+4. [App de escritorio (Windows): lo que falta](#app-de-escritorio-windows-lo-que-falta).
+5. [Demorados a propósito](#demorados-a-propósito): no se hacen hasta que lo pida.
+6. [Limitaciones aceptadas](#limitaciones-aceptadas).
 
 ## Esperan al usuario
 
@@ -100,6 +101,57 @@ Resto del port (de la auditoría del 2026-12-02):
   `PM_KEYRING_LIVE`, `PM_SPN_ACCESS_LIVE`) no están documentados ni los
   corre un script (son los que Go saltea).
 - El barrido de Windows da 155 y el de Linux 156: `dbustest` es sólo Linux.
+
+## App de escritorio (Windows): lo que falta
+
+Auditoría del 2026-12-03: `odin/cmds/portmaster-ui` contra la app de
+Angular + Tauri (`desktop/`), y `packaging/windows-odin/install.ps1` contra
+el instalador NSIS original. La UI nativa **no** reemplaza toda la app
+original, como decían FEATURES.md y el README de la UI: cubre estado,
+bandeja, prompts, monitor, apps con reglas, SPN y Settings, pero faltan
+áreas enteras. Lo que necesita cuenta de Safing (login del SPN, cuenta,
+upgrade, formulario de soporte) no se cuenta.
+
+Lo que más se nota:
+
+- [ ] **Instancia única**: no hay mutex; abrir la UI dos veces da dos
+  íconos de bandeja y dos ventanas.
+- [ ] **Arranque oculto** (`--background`): la ventana se abre en cada
+  inicio de sesión.
+- [ ] **Notificaciones que no son prompts** (info, avisos, errores con
+  acciones): la UI las descarta (`api.odin:256`), y el instalador no trae el
+  notifyd de N4, así que tampoco salen como toast del sistema.
+- [ ] **Prompts**: la ventana no queda siempre encima y muestra sólo el
+  primero ("1 de N", sin pasar al siguiente); no hay lista agrupada por app
+  con permitir todo / bloquear todo.
+- [ ] **Bandeja**: faltan SPN on/off y su estado, pausar sólo el SPN
+  (`pause(only_spn)` existe pero nada lo llama), apagar Portmaster, forzar la
+  ventana y confirmar al salir.
+- [ ] **Instalación**: sin acceso en el menú Inicio; sin entrada en
+  "Aplicaciones y características" (se desinstala con `rollback.ps1` a mano);
+  el inicio automático de la UI va a la carpeta Startup **de la cuenta admin**
+  que instala (si es otra que la del usuario, la UI no arranca); no actualiza
+  una instalación existente (la rechaza); no incluye archivos de intel (sin
+  verificar si el core los baja al primer arranque).
+
+Faltan también:
+
+- Monitor: agrupar, gráficos, historial por fechas, detalle de conexión y de
+  proceso (padre, crear perfil desde ruta o cmdline), "ir al ajuste que la
+  bloqueó", limpiar historial.
+- Apps: editar perfil (nombre, ícono, huellas), **borrar**, unir y exportar
+  perfiles, limpiar su historial, estadísticas, accesos rápidos (internet,
+  SPN, país de salida).
+- SPN: detalle de país o pin con la ruta, leyenda del mapa, salida por app.
+- Settings: árbol de listas de filtros (hoy es una lista de texto),
+  importar/exportar, "reiniciar ahora", ayuda.
+- Panel con gráficos y estadísticas; menú de herramientas (reiniciar el
+  core, vaciar la caché DNS, copiar info de depuración, abrir carpetas);
+  introducción inicial; soporte/FAQ; recordar posición y tamaño de la
+  ventana; pantalla de "el servicio no corre" con botón para arrancarlo.
+
+Mejor que el original: acciones de recuperación del servicio, el período de
+prueba con desinstalación sola y el chequeo de red al instalar.
 
 ## Demorados a propósito
 
