@@ -60,70 +60,22 @@ listas: lo que espera al usuario y lo **demorado a propósito**.
   intercepción desde la primera conexión: sólo la consola del proveedor lo
   hace.
 
-## Auditoría del 2026-12-02 (Android, SPN, NVOL, Termux): sin arreglar
+## Auditoría del 2026-12-02 (Android, SPN, NVOL, Termux): lo que queda
 
-Revisión de `d352a69f..7be9c42d` (tres revisores + verificación propia).
-Barridos: Windows 155 (+ `dbustest`, sólo Linux, ya conocido), Linux
-156/156, `androidtun_netns.sh` 8/8, `androidtun_spn_netns.sh` 8/8.
+Arreglado casi todo el 2026-12-03 (fork `9d06c350`, ver Hecho). Queda:
 
-Graves (verificados en el código):
-- **Fuga de la arena temporal por hilo** (tunstack, androidtun): los hilos se
-  crean con `init_context`, y entonces `core:thread` no libera la arena al
-  terminar; además los relays nunca llaman `free_all` (una descarga de 1 GB
-  crece ~2 GB de arena). Explica los 1,3 GB de malloc del teléfono: con uso
-  largo el core se queda sin memoria.
-- **Respuestas de dueño sin id** (androidtun ↔ CoreLink): un timeout de 2 s
-  deja la respuesta tardía en el socket y desde ahí cada conexión recibe el
-  dueño de la anterior (reglas y prompts de la app equivocada).
-- **DNS por TCP redirigido sale directo** (tunstack `set_verdict`): el
-  firewall pide reroute al nameserver para TCP/53 también, pero sólo se
-  aplica a UDP; TCP a 8.8.8.8:53 va al destino real, y TCP a 10.111.0.2:53
-  (reintento por respuesta truncada) sale a la red real.
-- **La app se cae** al tocar Allow/Ask/Block o un prompt con la API
-  desconectada (`ApiClient.update`: `out` null, NPE no atrapada); también
-  con un frame de WebSocket cortado o enorme. Se cae la app y con ella la VPN.
-
-Medios:
-- Sin tope de flujos/hilos; un UDP bloqueado vuelve a crear flujo, hilo y
-  consulta al app por datagrama (fallo de `thread.create` deja flujos
-  colgados).
-- Carrera de fd en los relays (recv sobre un fd que otro hilo cerró y
-  reutilizó) → datos de otra conexión.
-- Las conexiones ya aceptadas no se reevalúan (documentado como límite; los
-  prompts contestados "block" tampoco cortan las abiertas).
-- La app manda la API key admin a lo que escuche en 127.0.0.1:8817, y el
-  core manda el DNS de todo el teléfono (con el token EDNS) a lo que escuche
-  en 127.0.0.1:15354: otra app puede ocupar esos puertos antes.
-- Nadie vigila el core: si muere o no recibe el TUN, todo queda sin red
-  (falla cerrado) con la UI diciendo "Running".
-- `config.json` se reescribe en el lugar: uno truncado impide arrancar para
-  siempre.
-- Stop / restart bloquean el hilo principal hasta 10 s; en el restart hay
-  una ventana sin TUN.
-- Tráfico fuera del TUN no documentado: NAT64 (64:ff9b::/96), Private DNS
-  estricto, perfiles de trabajo, todo el LAN.
-- "Share log" y `pm-termux.sh --devmode` exponen el log / la API entera a
-  cualquier app del teléfono.
-- SPN: un par UDP con el escritor bloqueado no se puede cancelar hasta que el
-  flujo vence (plausible).
-
-Menores: UDP perdido entre el veredicto y el arranque del relay; polling
-cada 200 ms por conexión TCP (batería); reaper con reloj de pared; DNS
-reenviado sólo por IPv4 y OPT de 4096 agregado; fd del hello malo no se
-cierra y sin CLOEXEC; sin `SO_PEERCRED` en el socket de control; el shim
-emula `chown` (182) pero Odin usa `chown32`/`lchown32`; apkserve muere con
-SIGPIPE; `ACTION_ANSWER` devuelve START_STICKY con la VPN parada;
-`resolv.conf` sólo al arrancar; README de Android nombra el APK 0.6;
-`STAGES.md` y `packaging/README.md` no mencionan Android/Termux;
-`build_termux.sh` dice "dos bugs" y lista tres parches; los barridos de
-Linux copiaban `temp-build/` al espejo (arreglado).
-
-Sanos según la revisión: parsing y checksums del TUN, máquina TCP, orden de
-locks y refcounts normales, token EDNS (tiempo constante, no se puede
-falsificar), entrega al SPN (falla cerrada siempre), fallback IPv4 (sin
-bucle ni fuga IPv6), orden de `--android`, ChaCha20-Poly1305 de NVOL, rutas
-IPv4 complementarias, manifest y PendingIntents, emulación SIGSYS (números
-ARM EABI, registros, flags).
+- Sin test: cortar una conexión abierta cuando cambia su veredicto
+  (`androidtun.update_verdict`); el watchdog del core (reiniciar uno que se
+  muere) sólo se probó por lectura y con el reinicio por "settings changed".
+- Batería: cada conexión TCP abierta despierta ~5 veces por segundo
+  (timeout de 200 ms del relay).
+- `resolv.conf` del core se escribe al arrancar: tras un cambio Wi-Fi/datos
+  el core sigue con los DNS viejos hasta el próximo arranque.
+- `add_app_option` agrega un OPT de 4096 bytes a consultas que no lo traían.
+- El shim de Termux no emula `fork` (2) ni `dup2` (63), que `core:os` usa
+  para lanzar procesos; no se sabe si el seccomp de Android los bloquea.
+- La app de Android: tráfico que queda fuera, documentado en su README (LAN,
+  perfiles de trabajo, Private DNS estricto, antes de que arranque).
 
 ## Demorados a propósito
 
@@ -194,6 +146,23 @@ No se hacen hasta que el usuario lo pida.
   son falsos positivos.
 
 ## Hecho (2026-11-25)
+
+- 2026-12-03, fork `500edacb`, `9d06c350`: **arreglos de la auditoría de
+  Android/SPN** (app 0.10.1). Las cuatro graves: la fuga de la arena temporal
+  por hilo (los hilos ya no llevan `init_context`), las consultas de dueño con
+  id (una respuesta tardía ya no corre a las demás), el DNS por TCP lo
+  contesta el core (nunca sale), y la app ya no se cae sin API. Las medias:
+  topes de flujos y consultas, lápidas para UDP bloqueado, la carrera de fd,
+  cortar flujos cuyo veredicto cambió, la API key sólo tras el anuncio del
+  core por el socket de control (Android no puede nombrar al dueño de un
+  socket fuera de la VPN: el primer intento, con getConnectionOwnerUid, dejó
+  a la app sin API en el teléfono), DNS sólo al nameserver propio, watchdog
+  del core, reinicios sin bajar la VPN, `config.json` atómico, NAT64,
+  "Share log" sólo para Termux, sin `--devmode`, `chown32` en el shim. Docs:
+  README de Android, `STAGES.md`, `packaging/README.md`. Pruebas:
+  tunstack 9/9, Android 9/9 (nuevas: DNS por TCP a 8.8.8.8, respuesta de
+  dueño tardía), SPN 8/8, unit tests; en el teléfono la API conecta y los
+  prompts salen por app.
 
 - 2026-12-02, fork `7be9c42d`: **Android: SPN propio** (app 0.9.2). La app no
   trae red SPN; "Your SPN" importa los archivos de cliente de una red
