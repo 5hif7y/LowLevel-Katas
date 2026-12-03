@@ -3,15 +3,15 @@
 Regenerado el 2026-12-03 con toda la sesión (desde el 2026-11-19): los
 pedidos, lo que quedó sin hacer o sin probar en los informes, las dos
 auditorías (2026-11-25 y 2026-12-02) y el estado real de los repos ese día:
-fork `port/odin` en `41005bb2` (igual a `private`), este kata, libnativegui
+fork `port/odin` en `ce12315a` (igual a `private`), este kata, libnativegui
 `feat/portmaster-ui`, NVOL `fix/odin-core-simd-coexist`, y el paquete
 `C:\Users\Shifty\DEV\pm-protect` (igual al fork).
 
 Todo lo que el usuario pidió hacer está [hecho](#hecho). Lo abierto:
 
 1. [Esperan al usuario](#esperan-al-usuario): sólo él puede hacerlo o decidirlo.
-2. [Sin probar](#sin-probar): hecho, pero sin test.
-3. [Conocidos, sin arreglar](#conocidos-sin-arreglar): límites encontrados.
+2. [Android: tareas y pendientes](#android-tareas-y-pendientes): lo que falta probar en el teléfono y lo conocido.
+3. [Conocidos, sin arreglar](#conocidos-sin-arreglar): límites encontrados en el resto del port.
 4. [App de escritorio (Windows): lo que falta](#app-de-escritorio-windows-lo-que-falta).
 5. [Demorados a propósito](#demorados-a-propósito): no se hacen hasta que lo pida.
 6. [Limitaciones aceptadas](#limitaciones-aceptadas).
@@ -56,57 +56,71 @@ Todo lo que el usuario pidió hacer está [hecho](#hecho). Lo abierto:
   local con la versión que tenía "Co-Authored-By" (mismo árbol que
   `feat/portmaster-ui`).
 
-## Sin probar
+## Android: tareas y pendientes
 
-Hecho en la app de Android 0.10.1 (fork `9d06c350`) y 0.11 (`af5536fc`),
-probado sólo por lectura o sólo en WSL:
+Regenerado el 2026-12-03 con la app 0.11.2 (fork `port/odin`,
+`packaging/android`). Todo lo de Android está acá; la limpieza de Android
+sigue en [Demorados](#demorados-a-propósito).
 
-- Cortar una conexión abierta cuando cambia su veredicto (una regla, un
-  prompt contestado): `androidtun.update_verdict` → `tunstack.kill`.
-- El watchdog reiniciando un core que se muere o que no toma la TUN en
-  2 min (y el corte tras 5 reinicios en 10 min). En el teléfono sólo corrió
-  el reinicio por cambio de configuración.
-- 0.11 en el teléfono (2026-12-03): filtra, prompts por app, memoria
-  147 MB residentes (antes ~245) con geoip mapeado. El log mostró dos bugs,
-  arreglados en 0.11.1 (fork `41005bb2`, en `~/pmapk`, falta instalarla):
-  - **las listas de filtros nunca cargaron en la app** (desde el primer
-    build del 2026-12-02): SQLite de Termux busca su tmp en el de Termux y
-    cada importación fallaba con "disk I/O error (10)"; ahora el core tiene
-    su tmp (`SQLITE_TMPDIR`, `TMPDIR`);
-  - `resolv.conf` quedaba en 8.8.8.8: Android 10 da la VPN como red por
-    defecto incluso a la app excluida; ahora toma la red real (Wi-Fi o datos).
+**Verificado en el teléfono** (LG K50, 0.11.1, 2026-12-03): filtra y los
+prompts salen por app; las listas de filtros cargan (501.769 dominios, unos
+3,5 min después de Start); `resolv.conf` tiene los DNS del proveedor
+(186.130.128.250, 186.130.129.250); el core queda en 161 MB residentes (antes
+~245 MB); ningún crash desde la 0.9.2.
 
-  Falta ver en el teléfono con 0.11.1: que las listas carguen ("filterlists
-  not loaded" desaparece), que `resolv.conf` tenga los DNS de la red y que
-  cambie al pasar de Wi-Fi a datos, "Filter LAN too" y el arranque al
-  reiniciar.
-- Las respuestas AAAA vacías con un hub del SPN elegido sólo por IPv4: hay
-  tests unitarios de la respuesta, pero el camino completo sólo se da con el
-  hub del VPS (que está apagado) y un teléfono con IPv6.
-- La app instalada en un perfil de trabajo (puertos por usuario): no hay un
-  teléfono con perfil de trabajo para probarlo.
-- **arm64-v8a**: está en el APK 0.11 (fork `ae7681d2`; OpenSSL 3.6.5 y
-  SQLite 3.54.1 de Termux para aarch64, bajados el 2026-12-03 con tu
-  permiso y con su SHA-256 verificado). El core es un ejecutable AArch64
-  para `/system/bin/linker64` con el TLS alineado a 64, pero nunca corrió:
-  el LG K50 tiene Android de 32 bits, y acá no hay emulador ni qemu. Hace
-  falta un teléfono de 64 bits.
+**Para probar en el teléfono:**
+
+- [ ] **0.11.2** (en `~/pmapk`): cada prompt alerta una sola vez (sonido,
+  aviso arriba); si la app vuelve a intentar mientras el prompt espera, sale
+  una notificación silenciosa "Still asking: …" con la cantidad, y la
+  pantalla dice "Tried again N times, last at …". Un prompt descartado no
+  vuelve a aparecer como alerta.
+- [ ] **Cambio de red**: pasar de Wi-Fi a datos y volver; en el log de la
+  app, `resolv.conf: nameserver …` tiene que cambiar con cada red.
+- [ ] **"Filter LAN too"**: con la opción prendida el ssh a Termux desde la
+  PC deja de andar; al apagarla vuelve.
+- [ ] **Arranque al reiniciar** el teléfono (si estaba prendido), y la
+  sección "What the firewall sees" (Private DNS, VPN siempre activa y
+  "Bloquear conexiones sin VPN").
+- [ ] **Cortar una conexión abierta** cuando cambia su veredicto (una regla
+  nueva, un prompt contestado): sólo probado por lectura (0.10.1).
+- [ ] **El watchdog** reiniciando un core que se muere o que no toma la TUN
+  en 2 min (y el corte tras 5 reinicios en 10 min): sólo corrió el reinicio
+  por cambio de configuración.
+
+**Sin forma de probarlo acá:**
+
+- Las respuestas AAAA vacías con un hub del SPN elegido sólo por IPv4: tests
+  unitarios de la respuesta, pero el camino completo necesita el hub del VPS
+  prendido y IPv6 en el teléfono.
+- La app en un perfil de trabajo (puertos por usuario): no hay un teléfono
+  con perfil de trabajo.
+- **arm64-v8a**: está en el APK desde la 0.11 (`ae7681d2`; OpenSSL 3.6.5 y
+  SQLite 3.54.1 de Termux para aarch64, con SHA-256 verificado). Compila y
+  linkea (AArch64, `/system/bin/linker64`, TLS alineado a 64), pero nunca
+  corrió: el LG K50 tiene Android de 32 bits y acá no hay emulador ni qemu.
+
+**Conocidos, sin arreglar:**
+
+- Lo que la app no puede cerrar sola (la pantalla lo muestra): Private DNS
+  con un proveedor, la VPN siempre activa con "Bloquear conexiones sin VPN",
+  y link-local (fe80::/10), que queda fuera de la VPN.
+- Con un hub del SPN sólo IPv4, las AAAA vacías valen para todas las apps,
+  también las que no usan el SPN (el DNS lo pide el resolver del sistema), y
+  un host sólo IPv6 no se alcanza mientras tanto.
+- La primera importación de las listas tarda unos 3,5 min después de Start;
+  mientras tanto no se filtra por listas (sí por reglas y prompts).
+- Los reintentos se cuentan cuando el core vuelve a guardar el prompt (lo
+  hace como mucho cada 10 s), no conexión por conexión.
+- Memoria: 161 MB residentes en el teléfono; el heap del core (~108 MB en
+  WSL) no está desglosado.
+
+**Mejoras posibles** (no se hacen hasta que lo pidas): SACK en el stack TCP;
+desglosar y bajar el heap del core.
 
 ## Conocidos, sin arreglar
 
-Android:
-
-- **Lo que la app no puede cerrar sola** (la pantalla lo muestra): Private
-  DNS con un proveedor (avisa y lleva a los ajustes), la VPN siempre activa
-  con "Bloquear conexiones sin VPN" (dice si está y lleva a los ajustes),
-  link-local (fe80::/10) fuera de la VPN siempre.
-- **Con un hub del SPN sólo IPv4**, las AAAA vacías valen para todas las apps,
-  también las que no usan el SPN (el DNS lo pide el resolver del sistema, no
-  la app), y un host sólo IPv6 no se alcanza mientras tanto.
-- **Memoria**: quedan ~108 MB de heap del core (medido en WSL con la intel
-  real), sin desglosar todavía.
-
-Resto del port (de la auditoría del 2026-12-02):
+Del port (de la auditoría del 2026-12-02; Android está [arriba](#android-tareas-y-pendientes)):
 
 - `service/firewall/interception/iptables.odin`: un iptables anterior a
   1.4.20 (sin `--wait`) se rechaza; go-iptables usa el lock de xtables y
@@ -184,8 +198,6 @@ No se hacen hasta que el usuario lo pida.
   - a Odin: `fe_sqrt` de P-384 (`odin-p384-fe-sqrt.md`); el ABI de ChaCha20
     AVX2 (#7780, ya arreglado en dev-2026-11); los seis de 32 bits/Android
     de [BUGS.md](BUGS.md) 1.3, **sin borrador todavía**.
-- **Android, mejoras**: SACK en el stack TCP; desglosar el heap que queda
-  del core.
 - **macOS**: 14 `PORT-TODO(darwin)`, sólo compilan. Necesita una Mac o un CI
   pago ([MACOS.md](MACOS.md), `odin/tests/macos`).
 - **Driver propio** (Rust + WDK): sólo documentado,
@@ -225,6 +237,20 @@ No se hacen salvo pedido.
   son falsos positivos.
 
 ## Hecho
+
+- 2026-12-03, fork `41005bb2` y `ce12315a`: **Android 0.11.1 y 0.11.2**,
+  después de probar la 0.11 en el teléfono:
+  - las listas de filtros **nunca habían cargado en la app** (desde el
+    primer build): el SQLite de Termux buscaba su carpeta temporal en la de
+    Termux y cada importación fallaba con "disk I/O error (10)"; ahora el
+    core tiene la suya (`SQLITE_TMPDIR`, `TMPDIR`). Verificado en el
+    teléfono: 501.769 dominios;
+  - `resolv.conf` quedaba en 8.8.8.8: Android 10 informa la VPN como red por
+    defecto incluso a la app excluida; ahora sigue las redes reales.
+    Verificado: los DNS del proveedor;
+  - 0.11.2: cada prompt alerta una vez; los reintentos de la app, como
+    notificación silenciosa y en la pantalla (el core re-guardaba el prompt
+    cada vez que la app reintentaba, y la app volvía a alertar).
 
 - 2026-12-03, fork `af5536fc`: **Android 0.11**, todo lo que quedaba de la
   lista de Android:
