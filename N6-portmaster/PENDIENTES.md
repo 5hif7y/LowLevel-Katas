@@ -3,7 +3,7 @@
 Regenerado el 2026-12-03 con toda la sesión (desde el 2026-11-19): los
 pedidos, lo que quedó sin hacer o sin probar en los informes, las dos
 auditorías (2026-11-25 y 2026-12-02) y el estado real de los repos ese día:
-fork `port/odin` en `9d06c350` (igual a `private`), este kata, libnativegui
+fork `port/odin` en `af5536fc` (igual a `private`), este kata, libnativegui
 `feat/portmaster-ui`, NVOL `fix/odin-core-simd-coexist`, y el paquete
 `C:\Users\Shifty\DEV\pm-protect` (igual al fork).
 
@@ -58,34 +58,44 @@ Todo lo que el usuario pidió hacer está [hecho](#hecho). Lo abierto:
 
 ## Sin probar
 
-Hecho en la app de Android 0.10.1 (fork `9d06c350`), probado sólo por
-lectura:
+Hecho en la app de Android 0.10.1 (fork `9d06c350`) y 0.11 (`af5536fc`),
+probado sólo por lectura o sólo en WSL:
 
 - Cortar una conexión abierta cuando cambia su veredicto (una regla, un
   prompt contestado): `androidtun.update_verdict` → `tunstack.kill`.
 - El watchdog reiniciando un core que se muere o que no toma la TUN en
   2 min (y el corte tras 5 reinicios en 10 min). En el teléfono sólo corrió
   el reinicio por cambio de configuración.
+- 0.11 en el teléfono: el APK está en `~/pmapk` (servido en el puerto 8765),
+  falta instalarlo y probar: que siga filtrando y que los prompts salgan;
+  `resolv.conf` reescrito al pasar de Wi-Fi a datos (en el log de la app:
+  "resolv.conf: nameserver …"); la sección "What the firewall sees"; "Filter
+  LAN too" (reconstruye la VPN; el ssh a Termux desde la LAN deja de andar
+  mientras está activo); que arranque solo tras reiniciar el teléfono.
+- Las respuestas AAAA vacías con un hub del SPN elegido sólo por IPv4: hay
+  tests unitarios de la respuesta, pero el camino completo sólo se da con el
+  hub del VPS (que está apagado) y un teléfono con IPv6.
+- La app instalada en un perfil de trabajo (puertos por usuario): no hay un
+  teléfono con perfil de trabajo para probarlo.
+- **arm64-v8a**: el core compila y linkea contra bionic con el shim (sólo
+  faltan los símbolos de OpenSSL y SQLite), pero no hay librerías de
+  aarch64 sin descargarlas (`packaging/android/fetch_termux_libs.py`, del
+  repositorio de paquetes de Termux, **espera tu permiso**) ni un teléfono
+  de 64 bits para probarlo (el LG K50 corre Android de 32 bits).
 
 ## Conocidos, sin arreglar
 
 Android:
 
-- **Batería**: cada conexión TCP abierta despierta ~5 veces por segundo
-  (timeout de 200 ms del relay de `lib/tunstack`).
-- **`resolv.conf` del core** se escribe al arrancar: tras un cambio
-  Wi-Fi/datos el core sigue con los DNS viejos hasta el próximo arranque.
-- **`add_app_option`** agrega un OPT EDNS de 4096 bytes a consultas que no
-  lo traían.
-- **El shim de Termux** no emula `fork` (2) ni `dup2` (63), que `core:os`
-  usa para lanzar procesos; no se sabe si el seccomp de Android los bloquea.
-- **Tráfico fuera de la VPN** (documentado en el README de la app): LAN,
-  perfiles de trabajo, Private DNS estricto, y antes de que la app arranque
-  (lo cierra "VPN siempre activa" + "Bloquear conexiones sin VPN").
-- **SPN con un hub sin IPv6**: las conexiones IPv6 no tienen salida y se
-  bloquean (las apps vuelven a IPv4). Desvío de Go documentado.
-- Rareza sin mirar: una conexión TCP a graph.facebook.com quedó atribuida a
-  `android.dns-resolver` (UID 1051), con la app 0.6.
+- **Lo que la app no puede cerrar sola** (la pantalla lo muestra): Private
+  DNS con un proveedor (avisa y lleva a los ajustes), la VPN siempre activa
+  con "Bloquear conexiones sin VPN" (dice si está y lleva a los ajustes),
+  link-local (fe80::/10) fuera de la VPN siempre.
+- **Con un hub del SPN sólo IPv4**, las AAAA vacías valen para todas las apps,
+  también las que no usan el SPN (el DNS lo pide el resolver del sistema, no
+  la app), y un host sólo IPv6 no se alcanza mientras tanto.
+- **Memoria**: quedan ~108 MB de heap del core (medido en WSL con la intel
+  real), sin desglosar todavía.
 
 Resto del port (de la auditoría del 2026-12-02):
 
@@ -165,10 +175,8 @@ No se hacen hasta que el usuario lo pida.
   - a Odin: `fe_sqrt` de P-384 (`odin-p384-fe-sqrt.md`); el ABI de ChaCha20
     AVX2 (#7780, ya arreglado en dev-2026-11); los seis de 32 bits/Android
     de [BUGS.md](BUGS.md) 1.3, **sin borrador todavía**.
-- **Android, mejoras**: ventana TCP mayor (escalado, SACK), compilación
-  arm64, bajar la memoria del core en el teléfono (VmSize ~620 MB con el
-  SPN; RSS ~244 MB medido con la 0.6, probablemente geoip), refrescar
-  `resolv.conf` al cambiar de red, bajar el polling (arriba).
+- **Android, mejoras**: SACK en el stack TCP; desglosar el heap que queda
+  del core.
 - **macOS**: 14 `PORT-TODO(darwin)`, sólo compilan. Necesita una Mac o un CI
   pago ([MACOS.md](MACOS.md), `odin/tests/macos`).
 - **Driver propio** (Rust + WDK): sólo documentado,
@@ -208,6 +216,38 @@ No se hacen salvo pedido.
   son falsos positivos.
 
 ## Hecho
+
+- 2026-12-03, fork `af5536fc`: **Android 0.11**, todo lo que quedaba de la
+  lista de Android:
+  - batería: los relays de `tunstack` duermen en ppoll con un eventfd por
+    flujo, sin polling; 20 conexiones quietas no agregan despertares (antes
+    ~600 en 6 s);
+  - `resolv.conf` sigue a la red: la app lo reescribe al cambiar de red y
+    netenv lo incluye en su chequeo, así recarga los resolvers;
+  - el OPT agregado anuncia el buffer real de la app (512 por UDP) y se saca
+    de la respuesta;
+  - el shim: `fork`, `dup2`, `poll`, `ppoll` y `eventfd2` **no** los bloquea
+    el seccomp de Android 10 (medido en el teléfono con
+    `packaging/termux/sysprobe.c`): no hace falta emularlos;
+  - tráfico fuera de la VPN: opción para filtrar la LAN, aviso de Private DNS,
+    estado de la VPN siempre activa, arranque al reiniciar, puertos por
+    usuario para el perfil de trabajo;
+  - hub sin IPv6: AAAA vacías mientras el hub se eligió sólo por IPv4, así
+    las apps van por IPv4 a través del SPN en vez de chocar con IPv6;
+  - graph.facebook.com atribuida a `android.dns-resolver`: el log del
+    teléfono (0.9.2) la muestra; era el bug de las respuestas de dueño que se
+    corrían a la consulta siguiente, arreglado en 0.10.1 con los ids (el test
+    de la respuesta tardía lo cubre);
+  - escalado de ventana TCP: 60-98 MB/s de bajada y 45-53 de subida contra
+    un servidor local (antes 31-64 y 22-40);
+  - arm64: el build lo soporta (ver Sin probar);
+  - memoria: geoip mapeado en vez de leído (dos archivos de 53 MB): 129 MB
+    residentes contra 226 MB, en WSL con la intel real.
+
+  Pruebas: tunstack 12/12 (con el ancho de banda local), Android 11/11 (con
+  DNS sin EDNS y conexiones quietas), unit tests de androidtun (3), netenv
+  (52), mmdb (6) y geoip (6); el core compila para Windows, macOS, Linux,
+  arm32 y arm64.
 
 - 2026-12-03, fork `500edacb`, `9d06c350`: **arreglos de la auditoría de
   Android/SPN** (app 0.10.1). Las cuatro graves: la fuga de la arena temporal
