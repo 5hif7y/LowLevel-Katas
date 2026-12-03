@@ -1,133 +1,142 @@
 # Pendientes del port de Portmaster
 
-Auditoría del 2026-11-25, cerrada el mismo día; regenerada el 2026-12-01. Fuentes: todos los pedidos
-de la sesión (desde el 2026-11-19), todo lo que quedó sin hacer o sin
-verificar en los informes, y el estado real de los tres repos (fork
-`port/odin`, este kata, libnativegui `feat/portmaster-ui`).
+Regenerado el 2026-12-03 con toda la sesión (desde el 2026-11-19): los
+pedidos, lo que quedó sin hacer o sin probar en los informes, las dos
+auditorías (2026-11-25 y 2026-12-02) y el estado real de los repos ese día:
+fork `port/odin` en `9d06c350` (igual a `private`), este kata, libnativegui
+`feat/portmaster-ui`, NVOL `fix/odin-core-simd-coexist`, y el paquete
+`C:\Users\Shifty\DEV\pm-protect` (igual al fork).
 
-Lo que el usuario pidió hacer está [hecho](#hecho-2026-11-25). Quedan dos
-listas: lo que espera al usuario y lo **demorado a propósito**.
+Todo lo que el usuario pidió hacer está [hecho](#hecho). Lo abierto:
+
+1. [Esperan al usuario](#esperan-al-usuario): sólo él puede hacerlo o decidirlo.
+2. [Sin probar](#sin-probar): hecho, pero sin test.
+3. [Conocidos, sin arreglar](#conocidos-sin-arreglar): límites encontrados.
+4. [Demorados a propósito](#demorados-a-propósito): no se hacen hasta que lo pida.
+5. [Limitaciones aceptadas](#limitaciones-aceptadas).
 
 ## Esperan al usuario
 
-- [ ] **Protección real: volver a probar en la VM.** La primera corrida
-  (2026-11-26) encontró dos bugs, arreglados en el fork (`2b8666cc`) y
-  copiados al paquete de `pm-protect`:
-  - `install.ps1` fallaba en `sc.exe create` (error 1639: PowerShell 5.1
-    rompe las comillas de `binPath=`); ahora usa `New-Service`;
-  - `winkext-test` esperaba 50 paquetes y llegaron 6 (con aceptación
-    permanente el driver manda uno por conexión); al matarlo a los 90 s
-    quedaba cargado el servicio del driver. Ahora espera 5, con tráfico que
-    abre una conexión nueva cada vez.
+- [ ] **Protección real: probar en la VM.** Historia de las corridas:
+  - 2026-11-26: dos bugs, arreglados (`2b8666cc`): `install.ps1` fallaba en
+    `sc.exe create` (error 1639, comillas de `binPath=` en PowerShell 5.1;
+    ahora `New-Service`), y `winkext-test` esperaba 50 paquetes y llegaban 6
+    (ahora espera 5, con una conexión nueva cada vez).
+  - 2026-12-01: cortó en `New-PSSession` recién vuelto al checkpoint
+    (`b4c2d599`: espera el heartbeat y reintenta).
+  - 2026-12-02: el heartbeat no contestó; con `-DiagOnly` la VM estaba bien,
+    el invitado sólo tardó más de 5 min. Ahora espera hasta 15 min,
+    reiniciando a los 7,5, y guarda estado y captura de la consola si falla
+    (`86aa152b`, `b870f73c`). Además `vm_refresh_checkpoint.ps1`
+    (`bc4f6702`) rehace el checkpoint sin la actualización de Windows que
+    se reinstalaba en cada restauración.
 
-  La segunda corrida (2026-12-01) cortó en `New-PSSession` justo después
-  de volver al checkpoint (el invitado todavía se estaba despertando).
-  `vm_test.ps1` ahora espera el heartbeat y reintenta 6 minutos,
-  reiniciando el invitado una vez a la mitad (`b4c2d599`, copiado a
-  `pm-protect`). La tercera (2026-12-02): el heartbeat nunca contestó
-  ("No Contact" 3 min, y tampoco después de reiniciar): el invitado no
-  arranca Windows o no tiene los servicios de integración. `vm_test.ps1`
-  ahora guarda el estado y una captura de la consola de la VM
-  (`D:\pm-kit-resultsm-*.png` y `vm-*.txt`, `86aa152b`); con `-DiagOnly`
-  sólo hace eso, sin tocar la VM. Con `-DiagOnly` (2026-12-02) la VM
-  estaba bien (heartbeat OK, 32 min arriba): el invitado sólo tardó más de
-  5 min en contestar. Ahora espera hasta 15 min, reiniciando a los 7,5, y
-  la captura ya no rompe (`b870f73c`).
-
-  La VM `pm-kext` sigue en Hyper-V, con el checkpoint `before-protection`;
-  `vm_test.ps1` vuelve a él solo antes de cada corrida. PowerShell como admin
-  en el host:
+  PowerShell como admin en el host (primero, si no se hizo,
+  `vm_refresh_checkpoint.ps1` del mismo paquete):
   ```
   powershell -ExecutionPolicy Bypass -File C:\Users\Shifty\DEV\pm-protect\vm_test.ps1 -Bundle C:\Users\Shifty\DEV\pm-protect -CredentialFile D:\VMs\pm-kext-unattend\credentials.txt
   ```
-  Corre `winkext-test` contra el driver real; después instala y chequea la
-  lista blanca, el bloqueo de `example.org` con su prompt (que dice qué
-  proceso hizo la conexión) y la desinstalación. El resultado queda en
-  `D:\pm-kit-results\protection.log`. (`reattach_vm.ps1` sólo hace falta si
-  la VM se saca de Hyper-V.)
-- [ ] **Protección real: instalar en la máquina.** Si la VM dio bien,
-  PowerShell como admin, **parado en** `C:\Users\Shifty\DEV\pm-protect`
-  (`cd` primero: abre en `system32`):
-  `powershell -ExecutionPolicy Bypass -File .\install.ps1`. Entra en período
-  de prueba de 30 min: sin `confirm.ps1` se desinstala solo. Pasos y
-  detalles: `packaging/windows-odin/README.md` del fork.
+  Corre `winkext-test` contra el driver real, instala, chequea la lista
+  blanca, el bloqueo de `example.org` con su prompt (con el proceso que
+  conectó) y desinstala. Resultado: `D:\pm-kit-results\protection.log`.
+- [ ] **Protección real: instalar en la máquina**, si la VM dio bien.
+  PowerShell como admin, después de `cd C:\Users\Shifty\DEV\pm-protect`:
+  `powershell -ExecutionPolicy Bypass -File .\install.ps1`. Período de
+  prueba de 30 min: sin `confirm.ps1` se desinstala solo.
+  (`packaging/windows-odin/README.md` del fork.)
 - [ ] **Auditar la rama de NVOL `fix/odin-core-simd-coexist`** (`4c2c833`,
-  `54e90f8`; pusheada, sin mergear a `main`). El port usa una copia de
-  `54e90f8` en `odin/lib/nvol`; `feat/oceanography` (otra sesión) ya se
-  apoya en esa rama.
+  `54e90f8`; pusheada, sin mergear a `main`, que sigue en `6e60406`). El
+  port usa una copia de `54e90f8` en `odin/lib/nvol`; `feat/oceanography`
+  (otra sesión) ya se apoya en esa rama.
 - [ ] **Huella SSH del VPS contra la consola del proveedor.** Coincide con
-  la que reporta el servidor (`SHA256:YOAIaH…`), pero eso no descarta una
-  intercepción desde la primera conexión: sólo la consola del proveedor lo
-  hace.
+  la que reporta el servidor (`SHA256:YOAIaH…`), pero sólo la consola
+  descarta una intercepción desde la primera conexión.
+- [ ] **libnativegui: ¿borrar `backup/pre-reword-portmaster-ui`?** Branch
+  local con la versión que tenía "Co-Authored-By" (mismo árbol que
+  `feat/portmaster-ui`).
 
-## Auditoría del 2026-12-02 (Android, SPN, NVOL, Termux): lo que queda
+## Sin probar
 
-Arreglado casi todo el 2026-12-03 (fork `9d06c350`, ver Hecho). Queda:
+Hecho en la app de Android 0.10.1 (fork `9d06c350`), probado sólo por
+lectura:
 
-- Sin test: cortar una conexión abierta cuando cambia su veredicto
-  (`androidtun.update_verdict`); el watchdog del core (reiniciar uno que se
-  muere) sólo se probó por lectura y con el reinicio por "settings changed".
-- Batería: cada conexión TCP abierta despierta ~5 veces por segundo
-  (timeout de 200 ms del relay).
-- `resolv.conf` del core se escribe al arrancar: tras un cambio Wi-Fi/datos
-  el core sigue con los DNS viejos hasta el próximo arranque.
-- `add_app_option` agrega un OPT de 4096 bytes a consultas que no lo traían.
-- El shim de Termux no emula `fork` (2) ni `dup2` (63), que `core:os` usa
-  para lanzar procesos; no se sabe si el seccomp de Android los bloquea.
-- La app de Android: tráfico que queda fuera, documentado en su README (LAN,
-  perfiles de trabajo, Private DNS estricto, antes de que arranque).
+- Cortar una conexión abierta cuando cambia su veredicto (una regla, un
+  prompt contestado): `androidtun.update_verdict` → `tunstack.kill`.
+- El watchdog reiniciando un core que se muere o que no toma la TUN en
+  2 min (y el corte tras 5 reinicios en 10 min). En el teléfono sólo corrió
+  el reinicio por cambio de configuración.
+
+## Conocidos, sin arreglar
+
+Android:
+
+- **Batería**: cada conexión TCP abierta despierta ~5 veces por segundo
+  (timeout de 200 ms del relay de `lib/tunstack`).
+- **`resolv.conf` del core** se escribe al arrancar: tras un cambio
+  Wi-Fi/datos el core sigue con los DNS viejos hasta el próximo arranque.
+- **`add_app_option`** agrega un OPT EDNS de 4096 bytes a consultas que no
+  lo traían.
+- **El shim de Termux** no emula `fork` (2) ni `dup2` (63), que `core:os`
+  usa para lanzar procesos; no se sabe si el seccomp de Android los bloquea.
+- **Tráfico fuera de la VPN** (documentado en el README de la app): LAN,
+  perfiles de trabajo, Private DNS estricto, y antes de que la app arranque
+  (lo cierra "VPN siempre activa" + "Bloquear conexiones sin VPN").
+- **SPN con un hub sin IPv6**: las conexiones IPv6 no tienen salida y se
+  bloquean (las apps vuelven a IPv4). Desvío de Go documentado.
+- Rareza sin mirar: una conexión TCP a graph.facebook.com quedó atribuida a
+  `android.dns-resolver` (UID 1051), con la app 0.6.
+
+Resto del port (de la auditoría del 2026-12-02):
+
+- `service/firewall/interception/iptables.odin`: un iptables anterior a
+  1.4.20 (sin `--wait`) se rechaza; go-iptables usa el lock de xtables y
+  anda. Sólo distros muy viejas.
+- Los tests manuales contra el driver real (`interception_manual_test.odin`,
+  `kextinterface/kext_manual_test.odin`, `-define:PM_KEXT_MANUAL=true`) no
+  los corre ningún script; la prueba de la VM cubre el mismo camino.
+- Unos 10 tests opcionales en vivo (`PM_PATROL_DOMAIN_TOOLS`,
+  `PM_BINMETA_DESKTOP`, `PM_UPDATES_SMOKE`, `PM_MDNS_SMOKE`, `NETENV_SMOKE`,
+  `NETENV_DBUS_LIVE`, `WNOTIFY_DBUS_LIVE`, `PM_DBUS_LIVE`,
+  `PM_KEYRING_LIVE`, `PM_SPN_ACCESS_LIVE`) no están documentados ni los
+  corre un script (son los que Go saltea).
+- El barrido de Windows da 155 y el de Linux 156: `dbustest` es sólo Linux.
 
 ## Demorados a propósito
 
 No se hacen hasta que el usuario lo pida.
 
-- **Borrar la VM** `pm-kext` y `D:\VMs\pm-kext` (el disco, 28 GB),
-  `D:\VMs\pm-kext-unattend`, `D:\pm-kit`, `D:\pm-kit-dl` y
-  `D:\pm-kit-results`. Hacen falta para la prueba de la VM de arriba, y
-  `build_bundle.sh` toma el driver de `D:\pm-kit`. Después de la prueba:
-  `Remove-VM pm-kext` y borrar esas carpetas.
 - **Reportes de bugs** a Safing y a Odin, sin enviar. Borradores en
   `informes-locales/` (excluido de git):
-  - a Safing: las dos inyecciones SQL de netquery, los bugs de Go de
-    [BUGS.md](BUGS.md), y que el observation-hub de Go nunca arranca su SPN;
-  - a Odin: `fe_sqrt` de P-384, el ABI de ChaCha20 AVX2 (#7780, arreglado en
-    dev-2026-11) y los seis de 32 bits/Android de [BUGS.md](BUGS.md) 1.3
-    (sin borrador todavía).
-- **Android, mejoras posibles** (pasos 3 y SPN propio hechos, ver Hecho):
-  cortar las conexiones abiertas al cambiar una regla, ventana TCP mayor
-  (escalado), compilación arm64, bajar el RSS del core (~244 MB en el
-  teléfono, probablemente geoip). Rareza a mirar: una conexión TCP a
-  graph.facebook.com quedó atribuida a `android.dns-resolver` (UID 1051).
-- **Limpieza de Android**: `D:\Android` (SDK, NDK, build-tools: ~3 GB);
-  en el teléfono `~/pm`, `~/pmapk` y el servidor local del APK (puerto 8765).
+  - a Safing (`safing-netquery-sqli.md`, `safing-other-findings.md`): las
+    dos inyecciones SQL de netquery, los bugs de Go de [BUGS.md](BUGS.md), y
+    que el observation-hub de Go nunca arranca su SPN;
+  - a Odin: `fe_sqrt` de P-384 (`odin-p384-fe-sqrt.md`); el ABI de ChaCha20
+    AVX2 (#7780, ya arreglado en dev-2026-11); los seis de 32 bits/Android
+    de [BUGS.md](BUGS.md) 1.3, **sin borrador todavía**.
+- **Android, mejoras**: ventana TCP mayor (escalado, SACK), compilación
+  arm64, bajar la memoria del core en el teléfono (VmSize ~620 MB con el
+  SPN; RSS ~244 MB medido con la 0.6, probablemente geoip), refrescar
+  `resolv.conf` al cambiar de red, bajar el polling (arriba).
 - **macOS**: 14 `PORT-TODO(darwin)`, sólo compilan. Necesita una Mac o un CI
   pago ([MACOS.md](MACOS.md), `odin/tests/macos`).
 - **Driver propio** (Rust + WDK): sólo documentado,
   `odin/tests/winvm/OWN-DRIVER.md`.
-- **Encontrados por la auditoría del 2026-12-02** (menores, sin documentar
-  antes):
-  - `service/firewall/interception/iptables.odin`: un iptables anterior a
-    1.4.20 (sin `--wait`) se rechaza con error; go-iptables usa ahí el lock de
-    xtables y anda. Sólo distros muy viejas.
-  - Los tests manuales contra el driver real
-    (`interception_manual_test.odin`, `kextinterface/kext_manual_test.odin`,
-    `-define:PM_KEXT_MANUAL=true`) no los corre ningún script; la prueba de
-    la VM cubre el mismo camino.
-  - Unos 10 tests opcionales en vivo (`PM_PATROL_DOMAIN_TOOLS`,
-    `PM_BINMETA_DESKTOP`, `PM_UPDATES_SMOKE`, `PM_MDNS_SMOKE`, `NETENV_SMOKE`,
-    `NETENV_DBUS_LIVE`, `WNOTIFY_DBUS_LIVE`, `PM_DBUS_LIVE`,
-    `PM_KEYRING_LIVE`, `PM_SPN_ACCESS_LIVE`) no están documentados ni los
-    corre un script (son los que Go saltea).
-- **Limpieza:**
-  - branch local `backup/pre-reword-portmaster-ui` en libnativegui (la
-    versión con "Co-Authored-By", mismo árbol);
+- **Limpieza, después de las pruebas:**
+  - la VM `pm-kext` (`Remove-VM pm-kext`) y `D:\VMs\pm-kext` (28 GB),
+    `D:\VMs\pm-kext-unattend`, `D:\pm-kit`, `D:\pm-kit-dl`,
+    `D:\pm-kit-results`. Hacen falta para la prueba de la VM, y
+    `build_bundle.sh` toma el driver de `D:\pm-kit`;
+  - Android: `D:\Android` (SDK, NDK, build-tools: ~3 GB); en el teléfono
+    `~/pm`, `~/pmapk` y `apkserve` sirviendo en el puerto 8765;
   - `pblind_ref.py` en el scratchpad de la sesión;
   - los 5 `.bak` que un agente borró de `/tmp` el 2026-11-19 (`llog.rs.bak`,
     `pt.bak`…) no se recuperan: regenerarlos si otra sesión los usaba;
   - al mergear este kata con N5 va a haber un conflicto chico en la tabla de
     módulos del README.
 
-## Limitaciones aceptadas (no se hacen salvo pedido)
+## Limitaciones aceptadas
+
+No se hacen salvo pedido.
 
 - Ed25519 en TLS en Windows (`ACCEPTED(ed25519-windows)`; "ECDSA es
   suficiente").
@@ -140,12 +149,13 @@ No se hacen hasta que el usuario lo pida.
 - Diferencias menores en lib/dns y navigator (`Time.String`).
 - sluice sin `SetDeadline` (`ACCEPTED(unused-by-portmaster)`), Hub sin
   `get_accessor`.
-- Sin login de Safing: el usuario no quiere cuenta.
-- `ACCEPTED(...)` en el código: 32.
+- Sin login de Safing: el usuario no quiere cuenta. La app de Android no
+  trae red SPN: sólo una self-hosted del usuario.
+- `ACCEPTED(...)` en el código: 32. `PORT-TODO` fuera de darwin: 0.
 - Avisos de stack-reference de dev-2026-11: los 13 casos `&waker` revisados
   son falsos positivos.
 
-## Hecho (2026-11-25)
+## Hecho
 
 - 2026-12-03, fork `500edacb`, `9d06c350`: **arreglos de la auditoría de
   Android/SPN** (app 0.10.1). Las cuatro graves: la fuga de la arena temporal
@@ -251,8 +261,6 @@ Commits del fork (`port/odin`, remoto `private`) salvo que diga otra cosa.
 
 **Lo que esperaba una decisión**
 
-- **Huella SSH del VPS**: coincide con la del servidor (falta la consola,
-  arriba).
 - **Go 1.27.4 en WSL** y los vectores contra Go real (`942be2a6`,
   `odin/tests/govectors/`): dsd, hub, terminal, docks, navigator, pblind y
   tokens idénticos. bbolt importa una base escrita por Go. El DOT del
