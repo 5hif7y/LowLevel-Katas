@@ -3,7 +3,7 @@
 Regenerado el 2026-12-03 con toda la sesión (desde el 2026-11-19): los
 pedidos, lo que quedó sin hacer o sin probar en los informes, las dos
 auditorías (2026-11-25 y 2026-12-02) y el estado real de los repos ese día:
-fork `port/odin` en `ae7681d2` (igual a `private`), este kata, libnativegui
+fork `port/odin` en `41005bb2` (igual a `private`), este kata, libnativegui
 `feat/portmaster-ui`, NVOL `fix/odin-core-simd-coexist`, y el paquete
 `C:\Users\Shifty\DEV\pm-protect` (igual al fork).
 
@@ -66,12 +66,20 @@ probado sólo por lectura o sólo en WSL:
 - El watchdog reiniciando un core que se muere o que no toma la TUN en
   2 min (y el corte tras 5 reinicios en 10 min). En el teléfono sólo corrió
   el reinicio por cambio de configuración.
-- 0.11 en el teléfono: el APK está en `~/pmapk` (servido en el puerto 8765),
-  falta instalarlo y probar: que siga filtrando y que los prompts salgan;
-  `resolv.conf` reescrito al pasar de Wi-Fi a datos (en el log de la app:
-  "resolv.conf: nameserver …"); la sección "What the firewall sees"; "Filter
-  LAN too" (reconstruye la VPN; el ssh a Termux desde la LAN deja de andar
-  mientras está activo); que arranque solo tras reiniciar el teléfono.
+- 0.11 en el teléfono (2026-12-03): filtra, prompts por app, memoria
+  147 MB residentes (antes ~245) con geoip mapeado. El log mostró dos bugs,
+  arreglados en 0.11.1 (fork `41005bb2`, en `~/pmapk`, falta instalarla):
+  - **las listas de filtros nunca cargaron en la app** (desde el primer
+    build del 2026-12-02): SQLite de Termux busca su tmp en el de Termux y
+    cada importación fallaba con "disk I/O error (10)"; ahora el core tiene
+    su tmp (`SQLITE_TMPDIR`, `TMPDIR`);
+  - `resolv.conf` quedaba en 8.8.8.8: Android 10 da la VPN como red por
+    defecto incluso a la app excluida; ahora toma la red real (Wi-Fi o datos).
+
+  Falta ver en el teléfono con 0.11.1: que las listas carguen ("filterlists
+  not loaded" desaparece), que `resolv.conf` tenga los DNS de la red y que
+  cambie al pasar de Wi-Fi a datos, "Filter LAN too" y el arranque al
+  reiniciar.
 - Las respuestas AAAA vacías con un hub del SPN elegido sólo por IPv4: hay
   tests unitarios de la respuesta, pero el camino completo sólo se da con el
   hub del VPS (que está apagado) y un teléfono con IPv6.
