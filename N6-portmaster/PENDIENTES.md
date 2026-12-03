@@ -3,7 +3,7 @@
 Regenerado el 2026-12-03 con toda la sesión (desde el 2026-11-19): los
 pedidos, lo que quedó sin hacer o sin probar en los informes, las dos
 auditorías (2026-11-25 y 2026-12-02) y el estado real de los repos ese día:
-fork `port/odin` en `ce12315a` (igual a `private`), este kata, libnativegui
+fork `port/odin` en `81cc41ca` (igual a `private`), este kata, libnativegui
 `feat/portmaster-ui`, NVOL `fix/odin-core-simd-coexist`, y el paquete
 `C:\Users\Shifty\DEV\pm-protect` (igual al fork).
 
@@ -58,7 +58,7 @@ Todo lo que el usuario pidió hacer está [hecho](#hecho). Lo abierto:
 
 ## Android: tareas y pendientes
 
-Regenerado el 2026-12-03 con la app 0.11.2 (fork `port/odin`,
+Regenerado el 2026-12-03 con la app 0.11.3 (fork `port/odin`,
 `packaging/android`). Todo lo de Android está acá; la limpieza de Android
 sigue en [Demorados](#demorados-a-propósito).
 
@@ -70,11 +70,11 @@ prompts salen por app; las listas de filtros cargan (501.769 dominios, unos
 
 **Para probar en el teléfono:**
 
-- [ ] **0.11.2** (en `~/pmapk`): cada prompt alerta una sola vez (sonido,
-  aviso arriba); si la app vuelve a intentar mientras el prompt espera, sale
-  una notificación silenciosa "Still asking: …" con la cantidad, y la
-  pantalla dice "Tried again N times, last at …". Un prompt descartado no
-  vuelve a aparecer como alerta.
+- [ ] **0.11.3** (en `~/pmapk`): las notificaciones agrupadas por app (un
+  grupo por app en la barra, con un resumen silencioso de sus prompts) y un
+  recuadro por app en la pantalla; el título de cada prompt es el nombre de
+  la app. Lo de la 0.11.2 ya se vio en el teléfono: un prompt suena una vez y
+  los reintentos salen en silencio.
 - [ ] **Cambio de red**: pasar de Wi-Fi a datos y volver; en el log de la
   app, `resolv.conf: nameserver …` tiene que cambiar con cada red.
 - [ ] **"Filter LAN too"**: con la opción prendida el ssh a Termux desde la
@@ -248,6 +248,8 @@ No se hacen salvo pedido.
   - `resolv.conf` quedaba en 8.8.8.8: Android 10 informa la VPN como red por
     defecto incluso a la app excluida; ahora sigue las redes reales.
     Verificado: los DNS del proveedor;
+  - 0.11.3 (`81cc41ca`): prompts agrupados por app, en la barra de
+    notificaciones y en la pantalla;
   - 0.11.2: cada prompt alerta una vez; los reintentos de la app, como
     notificación silenciosa y en la pantalla (el core re-guardaba el prompt
     cada vez que la app reintentaba, y la app volvía a alertar).
