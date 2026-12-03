@@ -3,7 +3,7 @@
 Regenerado el 2026-12-03 con toda la sesión (desde el 2026-11-19): los
 pedidos, lo que quedó sin hacer o sin probar en los informes, las dos
 auditorías (2026-11-25 y 2026-12-02) y el estado real de los repos ese día:
-fork `port/odin` en `81cc41ca` (igual a `private`), este kata, libnativegui
+fork `port/odin` en `6c4d1983` (igual a `private`), este kata, libnativegui
 `feat/portmaster-ui`, NVOL `fix/odin-core-simd-coexist`, y el paquete
 `C:\Users\Shifty\DEV\pm-protect` (igual al fork).
 
@@ -13,6 +13,7 @@ Todo lo que el usuario pidió hacer está [hecho](#hecho). Lo abierto:
 2. [Android: tareas y pendientes](#android-tareas-y-pendientes): lo que falta probar en el teléfono y lo conocido.
 3. [Conocidos, sin arreglar](#conocidos-sin-arreglar): límites encontrados en el resto del port.
 4. [App de escritorio (Windows): lo que falta](#app-de-escritorio-windows-lo-que-falta).
+   [SPN: velocidad frente a Go](#spn-velocidad-frente-a-go).
 5. [Demorados a propósito](#demorados-a-propósito): no se hacen hasta que lo pida.
 6. [Limitaciones aceptadas](#limitaciones-aceptadas).
 
@@ -137,54 +138,50 @@ Del port (de la auditoría del 2026-12-02; Android está [arriba](#android-tarea
 
 ## App de escritorio (Windows): lo que falta
 
-Auditoría del 2026-12-03: `odin/cmds/portmaster-ui` contra la app de
-Angular + Tauri (`desktop/`), y `packaging/windows-odin/install.ps1` contra
-el instalador NSIS original. La UI nativa **no** reemplaza toda la app
-original, como decían FEATURES.md y el README de la UI: cubre estado,
-bandeja, prompts, monitor, apps con reglas, SPN y Settings, pero faltan
-áreas enteras. Lo que necesita cuenta de Safing (login del SPN, cuenta,
-upgrade, formulario de soporte) no se cuenta.
+La auditoría del 2026-12-03 listó lo que la UI nativa no tenía frente a la
+app de Angular + Tauri; se hizo todo el mismo día (ver [Hecho](#hecho)),
+salvo lo que necesita cuenta de Safing. Queda:
 
-Lo que más se nota:
+- [ ] **Probar el instalador en la VM** (`vm_test.ps1`, ver Esperan al
+  usuario): la actualización sobre una instalación existente, el acceso del
+  menú Inicio, el inicio automático para todos los usuarios y la entrada de
+  Aplicaciones (y su desinstalación con pedido de admin). Los scripts sólo se
+  chequearon con el parser de PowerShell; el paquete de `pm-protect` ya está
+  rearmado con todo.
+- [ ] **En la máquina**: los globos de la bandeja como notificaciones del
+  sistema, y la UI con varios usuarios.
+- Menores, sin hacer: tema del ícono de la bandeja (claro/oscuro), el
+  proceso padre y "crear perfil desde la ruta / cmdline" en el detalle de
+  una conexión, "copiar ajustes de otro perfil", el bloqueo de ajustes por
+  política, el panel de ajustes rápidos.
 
-- [ ] **Instancia única**: no hay mutex; abrir la UI dos veces da dos
-  íconos de bandeja y dos ventanas.
-- [ ] **Arranque oculto** (`--background`): la ventana se abre en cada
-  inicio de sesión.
-- [ ] **Notificaciones que no son prompts** (info, avisos, errores con
-  acciones): la UI las descarta (`api.odin:256`), y el instalador no trae el
-  notifyd de N4, así que tampoco salen como toast del sistema.
-- [ ] **Prompts**: la ventana no queda siempre encima y muestra sólo el
-  primero ("1 de N", sin pasar al siguiente); no hay lista agrupada por app
-  con permitir todo / bloquear todo.
-- [ ] **Bandeja**: faltan SPN on/off y su estado, pausar sólo el SPN
-  (`pause(only_spn)` existe pero nada lo llama), apagar Portmaster, forzar la
-  ventana y confirmar al salir.
-- [ ] **Instalación**: sin acceso en el menú Inicio; sin entrada en
-  "Aplicaciones y características" (se desinstala con `rollback.ps1` a mano);
-  el inicio automático de la UI va a la carpeta Startup **de la cuenta admin**
-  que instala (si es otra que la del usuario, la UI no arranca); no actualiza
-  una instalación existente (la rechaza); no incluye archivos de intel (sin
-  verificar si el core los baja al primer arranque).
+## SPN: velocidad frente a Go
 
-Faltan también:
+Medido el 2026-12-03 en WSL con el test de ancho de banda de docks (los dos
+en la misma máquina, Odin con `-o:speed`):
 
-- Monitor: agrupar, gráficos, historial por fechas, detalle de conexión y de
-  proceso (padre, crear perfil desde ruta o cmdline), "ir al ajuste que la
-  bloqueó", limpiar historial.
-- Apps: editar perfil (nombre, ícono, huellas), **borrar**, unir y exportar
-  perfiles, limpiar su historial, estadísticas, accesos rápidos (internet,
-  SPN, país de salida).
-- SPN: detalle de país o pin con la ruta, leyenda del mapa, salida por app.
-- Settings: árbol de listas de filtros (hoy es una lista de texto),
-  importar/exportar, "reiniciar ahora", ayuda.
-- Panel con gráficos y estadísticas; menú de herramientas (reiniciar el
-  core, vaciar la caché DNS, copiar info de depuración, abrir carpetas);
-  introducción inicial; soporte/FAQ; recordar posición y tamaño de la
-  ventana; pantalla de "el servicio no corre" con botón para arrancarlo.
+| Demora simulada | Odin | Go | Odin/Go |
+|---|---|---|---|
+| 200 ms | 8,9 Mbit/s | 11,1 | 80 % |
+| 50 ms | 32-34 | 44-48 | 70-75 % |
+| 10 ms | 44-75 | 202-206 | 25-35 % |
 
-Mejor que el original: acciones de recuperación del servicio, el período de
-prueba con desinstalación sola y el chequeo de red al instalar.
+Por qué (perf): 73 % del tiempo en el kernel. Los `cond_signal` /
+`cond_broadcast` de Odin hacen un syscall siempre, haya o no quien espere, y
+el que despierta pelea por el mutex que el otro todavía tiene (13 % girando
+en el slow path del mutex). Arreglado en el fork (`e78cda2e`): el `Event` de
+los terminales sobre un futex con contador de durmientes, y la cola de flujo
+sólo despierta si hay quien espere. Bajó el CPU (el mutex de 13 % a 7 %),
+**no la velocidad**: el límite es otro. Cada mensaje cruza unos 6 hilos del
+sistema (en Go son goroutines, cambios baratos), y en el test el reenvío
+simulado entrega cada mensaje en 22 µs, sincrónico.
+
+- [ ] **Siguiente paso**: medir el camino real (core + hub, no el test de
+  docks) contra Go. La descarga de 1 MB por el SPN en WSL anda a ~320 KB/s
+  (2,5 Mbit/s), muy por debajo de los 32 Mbit/s de docks: ahí está la
+  pérdida grande, en crew/sluice/el túnel, no en docks.
+- [ ] Bajar los saltos entre hilos por mensaje (juntar etapas o mover lotes
+  de mensajes por despertar).
 
 ## Demorados a propósito
 
@@ -237,6 +234,34 @@ No se hacen salvo pedido.
   son falsos positivos.
 
 ## Hecho
+
+- 2026-12-03, fork `26c17321` a `77bf91ba`: **la app de escritorio, todo lo
+  que faltaba** (la auditoría de ese día), salvo el driver (se usa el de
+  Safing) y lo que necesita cuenta:
+  - una sola UI por sesión, arranque en la bandeja (`--background`),
+    posición guardada, bandeja como la original (pausar sólo el SPN, SPN
+    on/off y estado, apagar el core), "Start the Portmaster service";
+  - prompts: siempre encima, flechas entre prompts, agrupados por app con
+    permitir/bloquear todo y la acción por defecto de la app;
+  - notificaciones que no son prompts, con acciones y Dismiss, y globos de
+    la bandeja para avisos y errores (no hace falta el notifyd);
+  - herramientas (reiniciar el core, caché DNS, historial, actualizaciones,
+    info de depuración, carpetas, versión) y las últimas 24 horas;
+  - monitor: agrupar, rango de tiempo, gráfico, detalle de la conexión con
+    el motivo y el ajuste que decidió;
+  - apps: pestaña Profile (nombre, ícono, huellas, interruptores, país de
+    salida del SPN, estadísticas, exportar/importar, unir, borrar);
+  - SPN: leyenda y ruta al hub elegido; settings: árbol de listas de
+    filtros, ayuda, exportar/importar, "Restart now";
+  - introducción del primer arranque y página Help;
+  - instalador: actualización sobre una instalación existente, menú Inicio,
+    inicio automático para todos los usuarios, entrada en Aplicaciones (con
+    desinstalación); la UI se arma como programa de Windows (sin consola).
+
+  Pruebas: `--selftest` 27/27 contra un core de prueba (puerto 818), capturas
+  de todas las páginas, y en la máquina: arranque oculto, segunda instancia
+  que trae la primera, cerrar a la bandeja con la posición guardada. El
+  instalador, sólo con el parser de PowerShell (falta la VM).
 
 - 2026-12-03, fork `41005bb2` y `ce12315a`: **Android 0.11.1 y 0.11.2**,
   después de probar la 0.11 en el teléfono:
