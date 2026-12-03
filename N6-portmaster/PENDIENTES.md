@@ -3,7 +3,7 @@
 Regenerado el 2026-12-03 con toda la sesión (desde el 2026-11-19): los
 pedidos, lo que quedó sin hacer o sin probar en los informes, las dos
 auditorías (2026-11-25 y 2026-12-02) y el estado real de los repos ese día:
-fork `port/odin` en `af5536fc` (igual a `private`), este kata, libnativegui
+fork `port/odin` en `ae7681d2` (igual a `private`), este kata, libnativegui
 `feat/portmaster-ui`, NVOL `fix/odin-core-simd-coexist`, y el paquete
 `C:\Users\Shifty\DEV\pm-protect` (igual al fork).
 
@@ -77,11 +77,12 @@ probado sólo por lectura o sólo en WSL:
   hub del VPS (que está apagado) y un teléfono con IPv6.
 - La app instalada en un perfil de trabajo (puertos por usuario): no hay un
   teléfono con perfil de trabajo para probarlo.
-- **arm64-v8a**: el core compila y linkea contra bionic con el shim (sólo
-  faltan los símbolos de OpenSSL y SQLite), pero no hay librerías de
-  aarch64 sin descargarlas (`packaging/android/fetch_termux_libs.py`, del
-  repositorio de paquetes de Termux, **espera tu permiso**) ni un teléfono
-  de 64 bits para probarlo (el LG K50 corre Android de 32 bits).
+- **arm64-v8a**: está en el APK 0.11 (fork `ae7681d2`; OpenSSL 3.6.5 y
+  SQLite 3.54.1 de Termux para aarch64, bajados el 2026-12-03 con tu
+  permiso y con su SHA-256 verificado). El core es un ejecutable AArch64
+  para `/system/bin/linker64` con el TLS alineado a 64, pero nunca corrió:
+  el LG K50 tiene Android de 32 bits, y acá no hay emulador ni qemu. Hace
+  falta un teléfono de 64 bits.
 
 ## Conocidos, sin arreglar
 
@@ -240,7 +241,7 @@ No se hacen salvo pedido.
     de la respuesta tardía lo cubre);
   - escalado de ventana TCP: 60-98 MB/s de bajada y 45-53 de subida contra
     un servidor local (antes 31-64 y 22-40);
-  - arm64: el build lo soporta (ver Sin probar);
+  - arm64: el APK lleva los dos cores (`ae7681d2`; ver Sin probar);
   - memoria: geoip mapeado en vez de leído (dos archivos de 53 MB): 129 MB
     residentes contra 226 MB, en WSL con la intel real.
 
