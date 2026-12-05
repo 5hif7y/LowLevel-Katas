@@ -5,7 +5,9 @@ pedidos, lo que quedó sin hacer o sin probar en los informes, las dos
 auditorías (2026-11-25 y 2026-12-02) y el estado real de los repos ese día:
 fork `port/odin` en `6c4d1983` (igual a `private`), este kata, libnativegui
 `feat/portmaster-ui`, NVOL `fix/odin-core-simd-coexist`, y el paquete
-`C:\Users\Shifty\DEV\pm-protect` (igual al fork).
+`C:\Users\Shifty\DEV\pm-protect` (igual al fork). Actualizado el 2026-12-04:
+la velocidad del SPN (fork `1a381503` a `9a3e975f`, ver
+[SPN: velocidad](#spn-velocidad)).
 
 Todo lo que el usuario pidió hacer está [hecho](#hecho). Lo abierto:
 
@@ -13,7 +15,7 @@ Todo lo que el usuario pidió hacer está [hecho](#hecho). Lo abierto:
 2. [Android: tareas y pendientes](#android-tareas-y-pendientes): lo que falta probar en el teléfono y lo conocido.
 3. [Conocidos, sin arreglar](#conocidos-sin-arreglar): límites encontrados en el resto del port.
 4. [App de escritorio (Windows): lo que falta](#app-de-escritorio-windows-lo-que-falta).
-   [SPN: velocidad frente a Go](#spn-velocidad-frente-a-go).
+   [SPN: velocidad](#spn-velocidad).
 5. [Demorados a propósito](#demorados-a-propósito): no se hacen hasta que lo pida.
 6. [Limitaciones aceptadas](#limitaciones-aceptadas).
 
@@ -71,6 +73,11 @@ prompts salen por app; las listas de filtros cargan (501.769 dominios, unos
 
 **Para probar en el teléfono:**
 
+- [ ] **Una 0.11.4 con el arreglo de tunstack** (`1a381503`): **no está
+  armada**. Antes, una subida por el SPN (mandar una foto, un backup) se
+  arrastraba: en WSL, 4 Mbit/s con miles de retransmisiones; ahora, unos
+  100. Hay que armarla y probar en el teléfono una subida con el SPN
+  prendido.
 - [ ] **0.11.3** (en `~/pmapk`): las notificaciones agrupadas por app (un
   grupo por app en la barra, con un resumen silencioso de sus prompts) y un
   recuadro por app en la pantalla; el título de cada prompt es el nombre de
@@ -150,38 +157,92 @@ salvo lo que necesita cuenta de Safing. Queda:
   rearmado con todo.
 - [ ] **En la máquina**: los globos de la bandeja como notificaciones del
   sistema, y la UI con varios usuarios.
-- Menores, sin hacer: tema del ícono de la bandeja (claro/oscuro), el
-  proceso padre y "crear perfil desde la ruta / cmdline" en el detalle de
-  una conexión, "copiar ajustes de otro perfil", el bloqueo de ajustes por
-  política, el panel de ajustes rápidos.
+- Menores, sin hacer:
+  - tema del ícono de la bandeja (claro/oscuro);
+  - el proceso padre y "crear perfil desde la ruta / cmdline" en el detalle
+    de una conexión;
+  - "copiar ajustes de otro perfil";
+  - el bloqueo de ajustes por política;
+  - el panel de ajustes rápidos.
 
-## SPN: velocidad frente a Go
+  El tema y el panel necesitan algo de libnativegui. Está pedido en la
+  devolución a la librería, junto con lo que hoy es Win32 en la UI:
+  - la versión con detalles del fork: `odin/cmds/portmaster-ui/LIBNATIVEGUI_FEEDBACK.md`;
+  - la entregada a la librería, sin mencionar el port: rama
+    `docs/desktop-app-feedback` (`d14415c`) de libnativegui.
 
-Medido el 2026-12-03 en WSL con el test de ancho de banda de docks (los dos
-en la misma máquina, Odin con `-o:speed`):
+## SPN: velocidad
 
-| Demora simulada | Odin | Go | Odin/Go |
-|---|---|---|---|
-| 200 ms | 8,9 Mbit/s | 11,1 | 80 % |
-| 50 ms | 32-34 | 44-48 | 70-75 % |
-| 10 ms | 44-75 | 202-206 | 25-35 % |
+**El camino real**, medido el 2026-12-04 en WSL con
+`odin/tests/spn_bandwidth_netns.sh`. El recorrido: la app en su netns → TUN
+→ core `--android` → SPN → hub en otra netns → servidor. Se transfieren
+100 MB, con cuatro corridas alternadas por lado:
 
-Por qué (perf): 73 % del tiempo en el kernel. Los `cond_signal` /
-`cond_broadcast` de Odin hacen un syscall siempre, haya o no quien espere, y
-el que despierta pelea por el mutex que el otro todavía tiene (13 % girando
-en el slow path del mutex). Arreglado en el fork (`e78cda2e`): el `Event` de
-los terminales sobre un futex con contador de durmientes, y la cola de flujo
-sólo despierta si hay quien espere. Bajó el CPU (el mutex de 13 % a 7 %),
-**no la velocidad**: el límite es otro. Cada mensaje cruza unos 6 hilos del
-sistema (en Go son goroutines, cambios baratos), y en el test el reenvío
-simulado entrega cada mensaje en 22 µs, sincrónico.
+| | Antes (`6c4d1983`) | Después (`5fa4c807`) |
+|---|---|---|
+| Bajada | 74-105 Mbit/s | 111-152 Mbit/s (corrida final: 205) |
+| Subida | **4 Mbit/s** (unas 64.000 retransmisiones en la app) | 80-103 Mbit/s (corrida final: 206) |
+| CPU del hub (100 MB) | 6,0-7,1 s | 3,9-5,5 s |
 
-- [ ] **Siguiente paso**: medir el camino real (core + hub, no el test de
-  docks) contra Go. La descarga de 1 MB por el SPN en WSL anda a ~320 KB/s
-  (2,5 Mbit/s), muy por debajo de los 32 Mbit/s de docks: ahí está la
-  pérdida grande, en crew/sluice/el túnel, no en docks.
-- [ ] Bajar los saltos entre hilos por mensaje (juntar etapas o mover lotes
-  de mensajes por despertar).
+**Corrección de lo anotado el 2026-12-03.** Los ~320 KB/s de la descarga de
+1 MB (`androidtun_spn_netns.sh`) eran la velocidad del servidor de Internet
+desde WSL, no la del SPN. El primer test local también medía mal: el
+servidor estaba en una dirección del propio core, que la conecta directo, sin
+pasar por el SPN. Ahora el test exige que el hub registre las salidas.
+
+**Causas y arreglos:**
+
+- **tunstack** (`1a381503`): cuando el socket hacia el SPN estaba lleno,
+  tiraba el segmento de la app sin ACK, y la app esperaba su timer de
+  retransmisión. Ahora guarda lo que no entra (hasta 256 KiB por conexión,
+  confirmado) y anuncia como ventana el espacio libre.
+- **Saltos entre hilos** (`5fa4c807`). Según perf, el 55 % del tiempo se iba
+  en syscalls (31 % futex) y la criptografía era el 5 %. Cambios:
+  - la cola de envío del terminal pasó de una cita por mensaje a una cola de
+    16;
+  - las conds de la grúa sólo despiertan si hay quien espere;
+  - entre el unloader y el handler hay una FIFO.
+- La auditoría del cambio, hecha por un agente revisor, encontró un bug
+  real, ya arreglado: con la ventana en 0, los sondeos de la app quedaban sin
+  ACK.
+
+**El test de docks contra Go** (2026-12-03, docks bandwidth: Odin 25-35 % de
+Go con 10 ms de demora simulada). Ese test usa una ventana de 1.000
+mensajes, así que mide sobre todo la latencia por vuelta. Las conexiones
+reales usan 50.000 mensajes (unos 75 MB). Medido por el camino real con el
+código nuevo, la demora no cambia la velocidad:
+
+| Ida y vuelta core-hub (netem) | Bajada | Subida |
+|---|---|---|
+| 0 ms | 205-235 Mbit/s | 192-285 Mbit/s |
+| 20 ms | 206 | 231 |
+| 50 ms | 253 | 215 |
+
+La diferencia con Go que mostraba ese test (Go a 202 Mbit/s y Odin a 44-75,
+con 10 ms) es de su ventana chica, no de las conexiones reales. Por eso "Go
+mueve más Mb/s" no vale para el uso real.
+
+Abierto:
+
+- [ ] **Comparar con Go por el camino real.** No hay con qué. Portmaster de
+  Go no tiene modo Android, y su hub pide los tokens de Safing; un modo de
+  prueba (`access.EnableTestMode`) existe sólo en sus tests.
+- [ ] **Bajar el CPU que queda.** Cada lado gasta entre 40 y 60 µs por
+  mensaje (el core, unos 6 s por cada 100 MB). Lo que sigue:
+  - en tunstack, un ACK por segmento: cada uno se escribe a la TUN y le cuesta
+    a la app un `tcp_ack`; se podrían juntar por ráfaga;
+  - `write_mu` serializa todas las escrituras a la TUN, aunque cada `write`
+    de un paquete ya es atómico;
+  - siguen los cuatro saltos de hilo por sentido (cola de flujo del op →
+    sender del terminal → cola de flujo del terminal → grúa).
+- [ ] Volver a medir el test de docks contra Go con el código nuevo (sólo
+  para comparar: no refleja las conexiones reales).
+- Conocidos (de la auditoría):
+  - no hay un tope global para los buffers de tunstack: con 2.048 conexiones
+    trabadas, en el peor caso suman cientos de MB;
+  - `remove_range` mueve memoria bajo el lock de la conexión.
+- Limitación, igual que en Go: el SPN no lleva el medio cierre de TCP. Un
+  EOF de un lado termina la conexión.
 
 ## Demorados a propósito
 
@@ -234,6 +295,21 @@ No se hacen salvo pedido.
   son falsos positivos.
 
 ## Hecho
+
+- 2026-12-04, fork `1a381503` a `9a3e975f`: **la velocidad del SPN** (ver
+  [SPN: velocidad](#spn-velocidad)).
+  - Subida por el SPN de 4 a 80-206 Mbit/s y bajada de 74-105 a 111-205.
+  - Con 20 o 50 ms de ida y vuelta, entre 206 y 253 Mbit/s.
+  - Test nuevo del camino real, `spn_bandwidth_netns.sh`. tunstack_netns
+    suma una subida a un lector lento, con sha256.
+  - Pruebas: terminal 12, docks 16, crew 11, unit 4, tunstack 13/13,
+    androidtun 11/11 y androidtun SPN 8/8.
+  - Auditoría del cambio, hecha por un agente revisor: un bug, 2 riesgos y 4
+    detalles. Se arreglaron el bug, los 2 riesgos (uno en parte) y 3 de los
+    detalles. Lo que queda está en la sección.
+  - Devolución a libnativegui en la rama `docs/desktop-app-feedback`
+    (`d14415c`), sin mencionar el port: lo que la UI tuvo que hacer con Win32
+    y los widgets que armó a mano.
 
 - 2026-12-03, fork `26c17321` a `77bf91ba`: **la app de escritorio, todo lo
   que faltaba** (la auditoría de ese día), salvo el driver (se usa el de
