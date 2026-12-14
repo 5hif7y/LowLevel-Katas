@@ -1,4 +1,4 @@
-# Módulo 14: Desacople de Frameworks GUI Pesados (Qt6 → Nativo / SDL2 + OpenGL + FreeType2)
+# Módulo 32: Desacople de Frameworks GUI Pesados (Qt6 → Nativo / SDL2 + OpenGL + FreeType2)
 
 Los módulos 01 a 13 cubren el porteo entre sistemas operativos (OpenBSD/UNIX → Windows). Este módulo documenta un problema distinto pero gobernado por las mismas leyes de bajo nivel: **arrancar un framework GUI monolítico (Qt6) de una aplicación C++ existente** y sustituirlo por primitivas nativas/POSIX, OpenGL directo y FreeType2.
 
