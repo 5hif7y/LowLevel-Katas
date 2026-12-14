@@ -37,10 +37,15 @@ Esta guía está estructurada en módulos secuenciales y temáticos:
 | **29** | [Etapa 5: SPN, red propia y bugs del compilador](29-etapa-5-spn-red-propia-y-bugs-del-compilador.md) | Red SPN self-hosted (zona de tokens e intel propios), rondas por capas de dependencia, primer binario Linux (objeto cruzado + gcc) en un VPS, un test colgado 6 h que destapó un bug de ABI de Odin en ChaCha20 AVX2, un use-after-free que sólo aparece sin debugger (minidump propio), pblind reconstruido vs fiel, inventario de deudas al cerrar. |
 | **30** | [Etapa 6: el programa entero, sin tocar el sistema](30-etapa-6-el-programa-entero-sin-tocar-el-sistema.md) | Cablear 41 módulos y probarlo por reflexión, correr el binario real sin driver/admin/DNS del sistema (y la ACL sólo-admin que deja afuera a un proceso sin elevar), bugs de composición, portar sólo el subconjunto de cobra/text/template/diff que se usa, mTLS en Windows (CAPI vs CNG), programas de Go que no podían funcionar. |
 | **31** | [Ronda unix: Linux desde Windows, y root sin riesgo](31-ronda-unix-linux-desde-windows.md) | Correr Linux en WSL desde Windows (espejos por agente y sus trampas), el primer barrido (115/143) y sus tres causas, trampas POSIX que Windows escondía (realpath, el fd 0, close que no despierta accept), root sólo dentro de network namespaces descartables, APIs simplificadas que perdían información de Go, un cliente D-Bus para tres usuarios, lo que salió mal en la coordinación. |
+| **32** | [Desacople de Frameworks GUI (Qt6 → Nativo)](32-desacople-de-frameworks-qt-a-nativo.md) | Auditoría de acoplamiento, HAL vs shim (`compat.h`), reemplazo SDL2/OpenGL/FreeType2/AF_UNIX/inotify, build sin `moc`, y las 7 trampas post-mortem del caso `sioyek-qtless`. |
+| **33** | [Estudio de Caso: imlib2, Biblioteca Multiformato](33-estudio-de-caso-imlib2-biblioteca-multiformato.md) | Exportar símbolos de una DLL (`C2375`), ruta de plugins relativa a la DLL (`GetModuleHandleEx`), `LOAD_WITH_ALTERED_SEARCH_PATH`, `DuplicateHandle` con LibTIFF, `:` de las letras de unidad, 24 loaders con vcpkg y los huecos SVG/PostScript. |
+| **34** | [Estudio de Caso: rsync como Cliente Nativo](34-estudio-de-caso-rsync-cliente-nativo.md) | Port parcial bien delimitado (sólo subida), dos ganchos en upstream, `ssh.exe` detrás de sockets loopback, bugs de `--files-from` y `poll` sobre archivos, modos y dueños sintéticos, UTF-8 por manifiesto, datos personales en un fork público. |
 
 > Los módulos 22–27 salen de la kata [`N6-portmaster`](../../../N6-portmaster/README.md): port de Portmaster de Go a Odin.
 
 > Los módulos 14–17 salen de la kata [`N4-notifications`](../../../N4-notifications/README.md): ports de dunst, herbe y tiramisu, y un daemon con historial SQLite.
+
+> Los números 14–31 quedan reservados para las katas N4-notifications (14–17), N5-multiplexers (18–21) y N6-portmaster (22–31).
 
 ---
 
