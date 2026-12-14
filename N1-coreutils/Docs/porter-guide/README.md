@@ -27,6 +27,10 @@ Esta guía está estructurada en módulos secuenciales y temáticos:
 | **15** | [Ventanas sin X11: herbe y Backends Win32](15-ventanas-sin-x11-herbe-y-backends-win32.md) | `override_redirect` → `WS_EX_*` + `MA_NOACTIVATE`, work area, DPI, ventanas layered con cairo premultiplicado, `G_WIN32_MSG_HANDLE`, señales → eventos/`WM_CLOSE`, semáforo → mutex `WAIT_ABANDONED`, subsistema consola. |
 | **16** | [Arqueología de un Porteo: tiramisu C → Vala → Odin](16-arqueologia-tiramisu-c-vala-odin.md) | Encontrar el corte en `git log`, tres generaciones de features, interpolación secuencial como inyección, JSON válido, mapeo Vala/GLib → Odin. |
 | **17** | [Porteo de un Proyecto GLib: dunst](17-porteo-de-un-proyecto-glib-dunst.md) | Dependencias con vcpkg, headers de compatibilidad (`regex.h` sobre GRegex, `fnmatch`, `wordexp`, `scandir`), shim de GDBus por macros, marshalling al main loop, `fork` → `g_spawn`. |
+| **18** | [Pseudoterminales: `forkpty` vs ConPTY](18-pseudoterminales-forkpty-vs-conpty.md) | ConPTY, pump threads, la rama hijo traducida a `CreateProcess`, EOF y `ClosePseudoConsole`, `SIGWINCH` como repintado, `TERM`. |
+| **19** | [`select()`, Señales y Bucle de Eventos](19-select-senales-y-bucle-de-eventos.md) | fds virtuales, cortafuegos de `windows.h`, `WaitForMultipleObjects`, cola de consola, termios↔modos de consola, señales emuladas, `pselect`, `waitpid`. |
+| **20** | [Demonios, AF_UNIX y Sesiones](20-demonios-sockets-af-unix-y-sesiones.md) | Re-ejecución en vez de doble `fork`, pipe de estado, Jobs, sockets AF_UNIX como reparse points, RST al cerrar, bits del socket en atributos, propiedad por SID. |
+| **21** | [Estudio de Caso: dtach, abduco y dvtm](21-estudio-de-caso-multiplexores.md) | Orden de ataque, extensiones GNU vs MSVC, `ptyrun` (terminal guionada), bitácora de bugs, PDCurses, `cdb` y `COMPAT_TRACE`. |
 | **22** | [Go → Odin: el mapa del lenguaje](22-go-a-odin-mapa-del-lenguaje.md) | Errores como enum/union, interfaces → vtables, `interface{}` → uniones, closures → proc+`rawptr`, nombres prohibidos, memoria sin GC. |
 | **23** | [Concurrencia sin goroutines](23-concurrencia-sin-goroutines.md) | Pool elástico, `select` → mutex+cond, canales sin buffer rotos con varios emisores, `context.Context`, sin `recover`, refcount, bugs de Go hallados. |
 | **24** | [Compatibilidad binaria con Go](24-compatibilidad-binaria-con-go.md) | dsd, JSON/CBOR con reglas de Go, meta gencode de 34 bytes, mismo `db.sqlite`, `config.json` byte a byte. |
@@ -42,6 +46,8 @@ Esta guía está estructurada en módulos secuenciales y temáticos:
 | **34** | [Estudio de Caso: rsync como Cliente Nativo](34-estudio-de-caso-rsync-cliente-nativo.md) | Port parcial bien delimitado (sólo subida), dos ganchos en upstream, `ssh.exe` detrás de sockets loopback, bugs de `--files-from` y `poll` sobre archivos, modos y dueños sintéticos, UTF-8 por manifiesto, datos personales en un fork público. |
 
 > Los módulos 22–27 salen de la kata [`N6-portmaster`](../../../N6-portmaster/README.md): port de Portmaster de Go a Odin.
+
+> Los módulos 18–21 salen de la kata [`N5-multiplexers`](../../../N5-multiplexers/README.md): dtach, abduco y dvtm. (14–17 quedan para la kata N4-notifications.)
 
 > Los módulos 14–17 salen de la kata [`N4-notifications`](../../../N4-notifications/README.md): ports de dunst, herbe y tiramisu, y un daemon con historial SQLite.
 
