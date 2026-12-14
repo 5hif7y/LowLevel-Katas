@@ -23,7 +23,11 @@ Esta guía está estructurada en módulos secuenciales y temáticos:
 | **11** | [Procesos, IPC y Transporte](11-procesos-ipc-y-transporte.md) | `fork`/`exec` vs `CreateProcess`, pipes y handles heredados, `socketpair` sobre loopback, pump threads, `WSAPoll`, `waitpid`, transporte SSH. |
 | **12** | [Paths, `argv` y Unicode](12-paths-argv-y-unicode.md) | Namespace `/c/...` y `/unc/...`, normalización antes de `host:path`, quoting de `CreateProcess`, `CP_ACP` vs `CP_UTF8`, long paths. |
 | **13** | [Matriz de Porteo, Seguridad y Build](13-matriz-de-porteo-seguridad-y-build.md) | Checklist, pruebas de >2 GB/Unicode/UNC/pipes, symlinks y TOCTOU, ACLs, CMake reusable y `vswhere`. |
-| **14** | [Desacople de Frameworks GUI (Qt6 → Nativo)](14-desacople-de-frameworks-qt-a-nativo.md) | Auditoría de acoplamiento, HAL vs shim (`compat.h`), reemplazo SDL2/OpenGL/FreeType2/AF_UNIX/inotify, build sin `moc`, y las 7 trampas post-mortem del caso `sioyek-qtless`. |
+| **32** | [Desacople de Frameworks GUI (Qt6 → Nativo)](32-desacople-de-frameworks-qt-a-nativo.md) | Auditoría de acoplamiento, HAL vs shim (`compat.h`), reemplazo SDL2/OpenGL/FreeType2/AF_UNIX/inotify, build sin `moc`, y las 7 trampas post-mortem del caso `sioyek-qtless`. |
+| **33** | [Estudio de Caso: imlib2, Biblioteca Multiformato](33-estudio-de-caso-imlib2-biblioteca-multiformato.md) | Exportar símbolos de una DLL (`C2375`), ruta de plugins relativa a la DLL (`GetModuleHandleEx`), `LOAD_WITH_ALTERED_SEARCH_PATH`, `DuplicateHandle` con LibTIFF, `:` de las letras de unidad, 24 loaders con vcpkg y los huecos SVG/PostScript. |
+| **34** | [Estudio de Caso: rsync como Cliente Nativo](34-estudio-de-caso-rsync-cliente-nativo.md) | Port parcial bien delimitado (sólo subida), dos ganchos en upstream, `ssh.exe` detrás de sockets loopback, bugs de `--files-from` y `poll` sobre archivos, modos y dueños sintéticos, UTF-8 por manifiesto, datos personales en un fork público. |
+
+> Los números 14–31 quedan reservados para las katas N4-notifications (14–17), N5-multiplexers (18–21) y N6-portmaster (22–31).
 
 ---
 
