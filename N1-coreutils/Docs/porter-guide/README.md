@@ -27,8 +27,13 @@ Esta guía está estructurada en módulos secuenciales y temáticos:
 | **19** | [`select()`, Señales y Bucle de Eventos](19-select-senales-y-bucle-de-eventos.md) | fds virtuales, cortafuegos de `windows.h`, `WaitForMultipleObjects`, cola de consola, termios↔modos de consola, señales emuladas, `pselect`, `waitpid`. |
 | **20** | [Demonios, AF_UNIX y Sesiones](20-demonios-sockets-af-unix-y-sesiones.md) | Re-ejecución en vez de doble `fork`, pipe de estado, Jobs, sockets AF_UNIX como reparse points, RST al cerrar, bits del socket en atributos, propiedad por SID. |
 | **21** | [Estudio de Caso: dtach, abduco y dvtm](21-estudio-de-caso-multiplexores.md) | Orden de ataque, extensiones GNU vs MSVC, `ptyrun` (terminal guionada), bitácora de bugs, PDCurses, `cdb` y `COMPAT_TRACE`. |
+| **32** | [Desacople de Frameworks GUI (Qt6 → Nativo)](32-desacople-de-frameworks-qt-a-nativo.md) | Auditoría de acoplamiento, HAL vs shim (`compat.h`), reemplazo SDL2/OpenGL/FreeType2/AF_UNIX/inotify, build sin `moc`, y las 7 trampas post-mortem del caso `sioyek-qtless`. |
+| **33** | [Estudio de Caso: imlib2, Biblioteca Multiformato](33-estudio-de-caso-imlib2-biblioteca-multiformato.md) | Exportar símbolos de una DLL (`C2375`), ruta de plugins relativa a la DLL (`GetModuleHandleEx`), `LOAD_WITH_ALTERED_SEARCH_PATH`, `DuplicateHandle` con LibTIFF, `:` de las letras de unidad, 24 loaders con vcpkg y los huecos SVG/PostScript. |
+| **34** | [Estudio de Caso: rsync como Cliente Nativo](34-estudio-de-caso-rsync-cliente-nativo.md) | Port parcial bien delimitado (sólo subida), dos ganchos en upstream, `ssh.exe` detrás de sockets loopback, bugs de `--files-from` y `poll` sobre archivos, modos y dueños sintéticos, UTF-8 por manifiesto, datos personales en un fork público. |
 
 > Los módulos 18–21 salen de la kata [`N5-multiplexers`](../../../N5-multiplexers/README.md): dtach, abduco y dvtm. (14–17 quedan para la kata N4-notifications.)
+
+> Los números 14–31 quedan reservados para las katas N4-notifications (14–17), N5-multiplexers (18–21) y N6-portmaster (22–31).
 
 ---
 
