@@ -37,3 +37,7 @@ ctest --test-dir /tmp/rw-rebuild-linux --output-on-failure -V
 - `results/wsl_arch_ctest.txt` — Full WSL2 Arch Linux CMake + GCC + CTest verification log.
 - `results/windows_x86_vulkan_ctest.txt` — Full Windows x86 Vulkan RX 580 + CTest verification log.
 - `shaders/mesh.vert`, `shaders/mesh.frag` — GLSL 450 vertex & fragment shaders compiled to SPIR-V.
+- `specs/01-rw3-stream-and-rws-dat-container.md` — RenderWare 3.5 chunk framing & RWS `0x0716` `.DAT` container spec.
+- `specs/02-rw3-txd-xbox-ps2-pc-native.md` — `rwID_TEXDICTIONARY` / `rwID_TEXNATIVE` spec (Xbox Morton + 128B PAL4, PS2 GIF + CSM1 CLUT, PC D3D8/9).
+- `specs/03-rw3-clump-geometry-world-and-skin.md` — `RpClump`, `RpGeometry`, `RpWorld` BSP & underscore surface tag grammar.
+- `specs/04-killswitch-shell-menus-and-savegame.md` — `SHELL.DAT` `rwID_TEXTFILE` menu grammar, `PERMDAT2.DAT` WaveDict & atomic CRC32 `0x140` save format.
