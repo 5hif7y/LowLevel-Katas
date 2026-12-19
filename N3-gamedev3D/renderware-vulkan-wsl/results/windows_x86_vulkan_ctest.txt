@@ -1,0 +1,10 @@
+Environment: Windows x86 (MSVC 14.51.36231, Win32 x86, /MT, /W3, 0 warnings)
+Vulkan SDK:  1.4.357.0 (dynamic vulkan-1.dll via VK_NO_PROTOTYPES)
+
+[RMPlatform6Vulkan] vk_active=1 api=1.3.260 device='Radeon RX 580 Series'
+[RMPlatform6Vulkan] Rendered non-background pixels = 3528 / 16384
+RMPlatform6Vulkan_UnitTests: 24 passed, 0 failed
+
+Full suite:
+100% tests passed, 0 tests failed out of 89
+Total Test time (real) = 13.20 sec

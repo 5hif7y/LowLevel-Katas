@@ -1,0 +1,38 @@
+# RenderWare Studio Core — Cross-Platform Vulkan Renderer & WSL Arch Linux Port
+
+Clean-room C11 + CMake port of RealiMation 6 Layer 1 (`RMMemory6`, `rmmaths6`, `RMGraphics6`) and a new cross-platform **Vulkan 1.0+ renderer backend** (`RMPlatform6Vulkan`), verified on both **Windows (Win32 x86 MSVC)** and **WSL2 Arch Linux (x86_64 GCC 16.2.1)** with **zero DirectX dependency on Linux**.
+
+## Architecture
+
+- **59-slot `rtPlatformTable` ABI (`RMPOpenPlatform`)**: Drop-in replacement for legacy `RMPlatform6D3D9.dll`, now set as the **default renderer** (`RMPlatform6Vulkan`) with automatic fallback to `RMPlatform6D3D9` on Windows (`--renderer=d3d9` or `RWSTUDIO_RENDERER=d3d9`).
+- **Dynamic Vulkan Loading (`VK_NO_PROTOTYPES`)**:
+  - Windows: `LoadLibraryA("vulkan-1.dll")` + `vkGetInstanceProcAddr` (works on 32-bit x86 without needing `Lib32/vulkan-1.lib`).
+  - Linux: `dlopen("libvulkan.so.1")` + `dlsym` with a self-contained Vulkan 1.0 C ABI header fallback when `vulkan-headers` is not installed, plus a deterministic software rasterizer fallback when no Vulkan ICD is present.
+- **Embedded SPIR-V Pipeline**: GLSL 450 shaders (`shaders/mesh.vert`, `shaders/mesh.frag`) compiled via `glslc -O` into embedded `uint32_t[]` bytecode (solid triangle-list + wireframe line-list pipelines, 112-byte push constants for MVP + directional/ambient lighting + material tint).
+- **Offscreen RenderPass + Staging Readback**: Renders to `VK_FORMAT_R8G8B8A8_UNORM` + `VK_FORMAT_D32_SFLOAT` attachments and copies to a host-visible staging buffer (`GetFrameBufferBitmap`), enabling both headless Linux verification and Win32 window presentation.
+
+## Verified Results
+
+| Environment | Compiler / Arch | Renderer Device | Rendered Pixels (128x128) | CTest Result |
+| :--- | :--- | :--- | :---: | :---: |
+| **Windows 10/11** | MSVC 14.51 (Win32 x86, `/MT`, `/W3`) | **Radeon RX 580 Series** (Vulkan 1.3.260, `vk_active=1`) | **3528 / 16384** | **89 / 89 PASS** (13.20s) |
+| **WSL2 Arch Linux** | GCC 16.2.1 (Linux x86_64, `-Wall -Wextra`) | Software Fallback (No Vulkan ICD installed yet, `vk_active=0`) | **3528 / 16384** | **3 / 3 PASS** (0.04s) |
+
+> Notice the **exact pixel-count parity (`3528 / 16384`)** between the hardware Vulkan SPIR-V pipeline on AMD Radeon RX 580 and the portable Linux fallback rasterizer.
+
+## Building & Testing on WSL Arch Linux
+
+```bash
+# Optional: enable live Vulkan ICD on WSL2 Arch Linux (Lavapipe CPU or D3D12 Dozen):
+# sudo pacman -S vulkan-headers vulkan-icd-loader vulkan-swrast
+
+cmake -S /mnt/d/RE-estudiar/RW/Rebuild -B /tmp/rw-rebuild-linux -DCMAKE_BUILD_TYPE=Release
+cmake --build /tmp/rw-rebuild-linux -j$(nproc)
+ctest --test-dir /tmp/rw-rebuild-linux --output-on-failure -V
+```
+
+## Files in This Kata
+
+- `results/wsl_arch_ctest.txt` — Full WSL2 Arch Linux CMake + GCC + CTest verification log.
+- `results/windows_x86_vulkan_ctest.txt` — Full Windows x86 Vulkan RX 580 + CTest verification log.
+- `shaders/mesh.vert`, `shaders/mesh.frag` — GLSL 450 vertex & fragment shaders compiled to SPIR-V.

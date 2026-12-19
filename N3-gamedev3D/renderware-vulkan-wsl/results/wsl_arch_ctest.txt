@@ -1,0 +1,24 @@
+Environment: WSL2 Arch Linux (Linux 6.18.33.2-microsoft-standard-WSL2 x86_64)
+Compiler:    GNU GCC 16.2.1
+Mode:        Linux/POSIX cross-platform mode (Vulkan default renderer, no DirectX)
+
+Targets built:
+  - libRMMemory6.so
+  - librmmaths6.so + test_rmmaths6
+  - libRMGraphics6.so + test_rmgraphics6
+  - libRMPlatform6Vulkan.so + test_rmplatform_vulkan
+
+CTest output:
+1: PASS: rmmaths6_UnitTests OK (91 exports, matrices/quats/boxes/rays/REA)
+1/3 Test #1: rmmaths6_UnitTests ...............   Passed    0.00 sec
+
+2: PASS: RMGraphics6_UnitTests OK (52 exports incl. 5 DATA globals, contexts/lights/frustum/clipping)
+2/3 Test #2: RMGraphics6_UnitTests ............   Passed    0.00 sec
+
+3: [RMPlatform6Vulkan] vk_active=0 api=0.0.0 device='Software Fallback (No Vulkan ICD)'
+3: [RMPlatform6Vulkan] Rendered non-background pixels = 3528 / 16384
+3: RMPlatform6Vulkan_UnitTests: 23 passed, 0 failed
+3/3 Test #3: RMPlatform6Vulkan_UnitTests ......   Passed    0.00 sec
+
+100% tests passed out of 3
+Total Test time (real) = 0.04 sec
