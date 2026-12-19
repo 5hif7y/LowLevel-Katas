@@ -41,3 +41,4 @@ ctest --test-dir /tmp/rw-rebuild-linux --output-on-failure -V
 - `specs/02-rw3-txd-xbox-ps2-pc-native.md` — `rwID_TEXDICTIONARY` / `rwID_TEXNATIVE` spec (Xbox Morton + 128B PAL4, PS2 GIF + CSM1 CLUT, PC D3D8/9).
 - `specs/03-rw3-clump-geometry-world-and-skin.md` — `RpClump`, `RpGeometry`, `RpWorld` BSP & underscore surface tag grammar.
 - `specs/04-killswitch-shell-menus-and-savegame.md` — `SHELL.DAT` `rwID_TEXTFILE` menu grammar, `PERMDAT2.DAT` WaveDict & atomic CRC32 `0x140` save format.
+- `specs/05-rw3-hanim-skin-and-anim-cat.md` — `RpHAnim` (`0x011E`), `RpSkin` (`0x0116`), `ANIM_CAT` / `RtCompressedKeyFrame` (`0x001B`), `font2_XBOX.txd` & `BOOT.DAT` 6-language menus.
