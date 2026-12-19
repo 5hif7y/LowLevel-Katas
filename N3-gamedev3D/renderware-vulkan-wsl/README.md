@@ -13,12 +13,13 @@ Clean-room C11 + CMake port of RealiMation 6 Layer 1 (`RMMemory6`, `rmmaths6`, `
 
 ## Verified Results
 
-| Environment | Compiler / Arch | Renderer Device | Rendered Pixels (128x128) | CTest Result |
-| :--- | :--- | :--- | :---: | :---: |
-| **Windows 10/11** | MSVC 14.51 (Win32 x86, `/MT`, `/W3`) | **Radeon RX 580 Series** (Vulkan 1.3.260, `vk_active=1`) | **3528 / 16384** | **89 / 89 PASS** (13.20s) |
-| **WSL2 Arch Linux** | GCC 16.2.1 (Linux x86_64, `-Wall -Wextra`) | Software Fallback (No Vulkan ICD installed yet, `vk_active=0`) | **3528 / 16384** | **3 / 3 PASS** (0.04s) |
+| Environment | Compiler / Arch | Renderer Device | Triangle Test (128x128) | `kill.switch` `TRAINING.DAT` RW 3.5 World (128x128) | CTest Result |
+| :--- | :--- | :--- | :---: | :---: | :---: |
+| **Windows 10/11** | MSVC 14.51 (Win32 x86, `/MT`, `/W3`) | **Radeon RX 580 Series** (Vulkan 1.3.260, `vk_active=1`) | **3528 / 16384** | **10125 / 16384** (`37,204` tris) | **89 / 89 PASS** (14.79s) |
+| **WSL2 Arch Linux** | GCC 16.2.1 (Linux x86_64, `-Wall -Wextra`) | **llvmpipe / Mesa Lavapipe** (Vulkan 1.4.363, `vk_active=1`) | **3528 / 16384** | **10125 / 16384** (`37,204` tris) | **3 / 3 PASS** (0.71s) |
 
-> Notice the **exact pixel-count parity (`3528 / 16384`)** between the hardware Vulkan SPIR-V pipeline on AMD Radeon RX 580 and the portable Linux fallback rasterizer.
+> **Exact pixel-count parity (`3528 / 16384` and `10125 / 16384`)** across AMD Radeon RX 580 (Windows x86 Vulkan 1.3) and Mesa Lavapipe (WSL2 Arch Linux x86_64 Vulkan 1.4) using the same embedded SPIR-V pipeline and RW 3.5 (`0x0719` / `0x000B`) binary stream parser.
+> Also includes cross-platform `rws_vk_viewer` CLI (tested rendering `TRAINING.DAT` at `640x480` on Arch Linux and `800x600` on Windows RX 580 from the published `KillSwitch_Unified.rws` release).
 
 ## Building & Testing on WSL Arch Linux
 
